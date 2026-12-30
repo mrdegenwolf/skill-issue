@@ -31,6 +31,23 @@ export const GROUPS: readonly Group[] = [
   'other',
 ]
 
+// The plugins the skills come from. `install` is what `/plugin install` takes.
+export const SOURCES = {
+  superpowers: { install: 'superpowers@claude-plugins-official', repo: 'obra/superpowers' },
+  anthropic: { install: 'frontend-design@claude-plugins-official', repo: 'anthropics/claude-plugins-official' },
+  ralph: { install: 'ralph-loop@claude-plugins-official', repo: 'anthropics/claude-plugins-official' },
+  creator: { install: 'skill-creator@claude-plugins-official', repo: 'anthropics/claude-plugins-official' },
+  supabase: { install: 'supabase@claude-plugins-official', repo: 'supabase-community/supabase-plugin' },
+  vercel: { install: 'vercel@claude-plugins-official', repo: 'vercel/vercel-plugin' },
+  documents: { install: 'document-skills --marketplace anthropics/skills', repo: 'anthropics/skills' },
+  emil: { install: 'emil --marketplace emilkowalski/skills', repo: 'emilkowalski/skills' },
+  impeccable: { install: 'impeccable --marketplace pbakaus/impeccable', repo: 'pbakaus/impeccable' },
+  taste: { install: 'taste-skill --marketplace Leonxlnx/taste-skill', repo: 'Leonxlnx/taste-skill' },
+  reach: { install: 'agent-reach --marketplace Panniantong/Agent-Reach', repo: 'Panniantong/Agent-Reach' },
+} as const
+
+export type SourceName = keyof typeof SOURCES
+
 export type Entry = {
   group: Group
   // `does`: one short sentence. `say`: a request that calls for the skill.
@@ -38,6 +55,13 @@ export type Entry = {
   fr: { does: string; say: string }
   // Other names the same skill is installed under.
   aliases?: readonly string[]
+  // Where to get it, a key of SOURCES. Left out for the ones that come with
+  // Claude, or that no plugin offers.
+  source?: SourceName
+  // Its author merged it into another skill, named here: copies already
+  // installed still work, new ones can't be. Without a copy, its `words` count
+  // for that other skill.
+  mergedInto?: string
   // Claude never starts it by itself: it has to be called with /name.
   isManual?: true
   // It fits almost anything in its field, so more precise skills go first.
@@ -56,6 +80,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'design',
     en: { does: 'Designs, critiques and polishes any screen', say: 'improve this screen' },
     fr: { does: 'Conçoit, critique et polit n’importe quel écran', say: 'améliore cet écran' },
+    source: 'impeccable',
     isBroad: true,
     words: [
       'ameliore[a-z]* (cet |cette |l |le |la |mon |ma )?(ecran|page|interface|design|ui)\\b',
@@ -72,6 +97,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'design',
     en: { does: 'Gives a new interface a real visual direction', say: 'build a page with its own style' },
     fr: { does: 'Donne une vraie direction visuelle à une nouvelle interface', say: 'crée une page avec un style à elle' },
+    source: 'anthropic',
     isBroad: true,
     words: [
       '(cree|creer|fais|faire) (une|la) (nouvelle )?(page|interface)\\b',
@@ -83,6 +109,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'design',
     en: { does: "Builds a polished site that doesn't look AI-made", say: 'redo this landing page, it looks like a template' },
     fr: { does: 'Construit un site vitrine soigné, sans l’air « fait par une IA »', say: 'refais cette landing page, elle fait trop template' },
+    source: 'taste',
     aliases: ['design-taste-frontend'],
     words: [
       'landing',
@@ -99,6 +126,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'design',
     en: { does: 'Builds several versions of a piece of UI to compare live', say: 'three versions of this menu' },
     fr: { does: 'Fait plusieurs versions d’un élément, à comparer en direct', say: 'trois versions de ce menu' },
+    source: 'emil',
     isManual: true,
     words: [
       '(plusieurs|deux|trois|quatre|[2-5]) (versions|variantes)',
@@ -111,6 +139,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'design',
     en: { does: "Applies Apple's principles: gestures, springs, depth", say: 'a fluid panel, like on iPhone' },
     fr: { does: 'Applique les principes d’Apple : gestes, ressorts, profondeur', say: 'un panneau fluide comme sur iPhone' },
+    source: 'emil',
     words: [
       'comme (sur |un )?(iphone|ios|apple)',
       'style apple',
@@ -123,6 +152,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'design',
     en: { does: 'Refines the details: hover, press, menus, tooltips', say: 'polish this button and its menu' },
     fr: { does: 'Soigne les détails : survol, clic, menus, infobulles', say: 'peaufine ce bouton et son menu' },
+    source: 'emil',
     words: [
       'peaufine',
       'survol',
@@ -137,6 +167,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'design',
     en: { does: 'Picks the right library for a component', say: 'which library for drag and drop?' },
     fr: { does: 'Choisit la bonne librairie pour un composant', say: 'quelle librairie pour un glisser-déposer ?' },
+    source: 'emil',
     isManual: true,
     words: [
       'quelle (librairie|lib|bibliotheque)\\b',
@@ -147,6 +178,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'design',
     en: { does: 'Makes a web app feel native on a phone', say: 'on my phone it feels like a website, fix it' },
     fr: { does: 'Fait qu’un site ressemble à une vraie app sur téléphone', say: 'sur mon téléphone ça fait site web, corrige' },
+    source: 'emil',
     words: [
       'responsive',
       'pwa\\b',
@@ -159,10 +191,22 @@ export const CATALOGUE: Record<string, Entry> = {
       'fait (trop )?site web',
     ],
   },
+  'ui-research': {
+    group: 'design',
+    en: { does: 'Studies how the best apps solve a UI problem before you build', say: 'how do the best apps do this?' },
+    fr: { does: 'Étudie comment les meilleures apps font, avant de construire', say: 'comment font les meilleures apps ?' },
+    source: 'emil',
+    words: [
+      'how do (the best|other|good) (apps|sites|products)',
+      'comment font (les|d) ?(meilleures?|autres?) (apps?|sites?)',
+      'ui (research|references|inspiration)',
+    ],
+  },
   'ask-emil': {
     group: 'design',
     en: { does: "Tells you which of Emil's skills fits your situation", say: 'which Emil skill for this menu?' },
     fr: { does: 'Te dit quel skill d’Emil utiliser dans ta situation', say: 'quel skill d’Emil pour ce menu ?' },
+    source: 'emil',
     isManual: true,
     words: [
       'quel skill d emil',
@@ -185,6 +229,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'critique',
     en: { does: 'Tries to break a screen with the worst possible data', say: 'test this card with very long names' },
     fr: { does: 'Essaie de casser un écran avec les pires données possibles', say: 'teste cette carte avec des noms très longs' },
+    source: 'emil',
     words: [
       'noms? (tres |trop )?longs?',
       'cas limites?',
@@ -194,10 +239,23 @@ export const CATALOGUE: Record<string, Entry> = {
       'worst[- ]case',
     ],
   },
+  'fix-layout-shift': {
+    group: 'critique',
+    en: { does: 'Fixes pages and buttons that jump around while loading', say: 'this page jumps while it loads' },
+    fr: { does: 'Répare une page ou un bouton qui bouge pendant le chargement', say: 'cette page saute pendant le chargement' },
+    source: 'emil',
+    words: [
+      'layout shift',
+      'cls\\b',
+      '(page|content|button|text|layout|bouton|contenu|texte)s? (jumps?|jumping|shifts?|moves?|sautent?|bougent?)',
+      '(jumps?|shifts?|saute|bouge) (while|when|pendant|quand)',
+    ],
+  },
   'learn-taste': {
     group: 'critique',
     en: { does: 'Turns your design corrections into lasting rules', say: 'remember my corrections from this session' },
     fr: { does: 'Transforme tes corrections de design en règles à garder', say: 'retiens mes corrections de cette session' },
+    source: 'emil',
     isManual: true,
     words: [
       'retiens mes (gouts|corrections)',
@@ -210,6 +268,8 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'animate',
     en: { does: 'Builds an animation from scratch, tuned to feel right', say: 'animate the opening of this menu' },
     fr: { does: 'Crée une animation de zéro, bien réglée', say: 'anime l’ouverture de ce menu' },
+    source: 'emil',
+    mergedInto: 'emil-design-eng',
     isBroad: true,
     words: [
       'anime[rsz]?\\b',
@@ -222,6 +282,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'animate',
     en: { does: 'Coordinates several elements that move together', say: 'bring the cards in one after another' },
     fr: { does: 'Coordonne plusieurs éléments qui bougent ensemble', say: 'fais entrer les cartes l’une après l’autre' },
+    source: 'emil',
     words: [
       'l une? apres l autre',
       'en cascade',
@@ -233,6 +294,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'animate',
     en: { does: 'Builds drags and swipes that follow the finger', say: 'a panel you close by swiping' },
     fr: { does: 'Crée des glissers et balayages qui suivent le doigt', say: 'un panneau qu’on ferme en glissant' },
+    source: 'emil',
     words: [
       'gliss(er|ant|e)\\b',
       'swip',
@@ -245,6 +307,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'animate',
     en: { does: 'Animates a React Native or Expo app', say: 'animate this screen of my Expo app' },
     fr: { does: 'Anime une app mobile React Native ou Expo', say: 'anime cet écran de mon app Expo' },
+    source: 'emil',
     words: [
       'react native',
       'app expo',
@@ -256,6 +319,8 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'animate',
     en: { does: 'Reviews existing animations against a strict bar', say: 'review the animations on this page' },
     fr: { does: 'Juge sévèrement des animations déjà faites', say: 'juge les animations de cette page' },
+    source: 'emil',
+    mergedInto: 'improve-animations',
     isManual: true,
     words: [
       '(juge|critique|note)[a-z]* (les |mes |ces |cette |l )?animations?',
@@ -266,6 +331,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'animate',
     en: { does: "Audits a whole project's motion and writes a plan, changes nothing", say: 'audit the animations on the site' },
     fr: { does: 'Passe un projet en revue et écrit un plan, sans rien modifier', say: 'fais un audit des animations du site' },
+    source: 'emil',
     words: [
       '(ameliore|audit)[a-z]* (les |des |mes |ces )?animations',
       '(improve|audit) (the |my |all )?animations',
@@ -275,6 +341,8 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'animate',
     en: { does: 'Finds what would gain from moving, changes nothing', say: 'what could we animate here?' },
     fr: { does: 'Repère ce qui gagnerait à bouger, sans rien modifier', say: 'qu’est-ce qu’on pourrait animer ici ?' },
+    source: 'emil',
+    mergedInto: 'improve-animations',
     words: [
       '(quoi|pourrait|peut) animer',
       'plus vivant',
@@ -286,6 +354,8 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'animate',
     en: { does: "Removes the animations you don't need", say: 'there are too many animations, tone it down' },
     fr: { does: 'Retire les animations inutiles', say: 'il y a trop d’animations, allège' },
+    source: 'emil',
+    mergedInto: 'improve-animations',
     words: [
       'trop d animations?',
       '(enleve|retire|supprime)[a-z]* (les |des |ces |cette |l )?animations?',
@@ -296,6 +366,8 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'animate',
     en: { does: 'Fixes an animation that stutters', say: 'this animation is janky' },
     fr: { does: 'Répare une animation qui saccade', say: 'cette animation rame' },
+    source: 'emil',
+    mergedInto: 'improve-animations',
     words: [
       'saccad',
       'pas fluide',
@@ -310,6 +382,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'animate',
     en: { does: 'Finds the exact name of an effect you describe', say: "what's that rubber-band effect on scroll called?" },
     fr: { does: 'Retrouve le nom exact d’un effet que tu décris', say: 'comment s’appelle l’effet élastique en fin de scroll ?' },
+    source: 'emil',
     words: [
       'comment (s appelle|on appelle) (cet |l |cette )?(effet|animation)',
       'what s (it|that|the)[a-z -]{0,40} called',
@@ -321,6 +394,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'plan',
     en: { does: 'Clarifies an idea with you before anything is built', say: "let's think this idea through before coding" },
     fr: { does: 'Clarifie une idée avec toi avant de construire', say: 'réfléchissons à cette idée avant de coder' },
+    source: 'superpowers',
     isBroad: true,
     words: [
       'idee ?:',
@@ -336,6 +410,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'plan',
     en: { does: 'Writes a step-by-step plan', say: 'write a plan before you start' },
     fr: { does: 'Écrit un plan étape par étape', say: 'fais un plan avant de commencer' },
+    source: 'superpowers',
     words: [
       '(fais|ecris|prepare) (moi )?(un|le) plan',
       'plan (detaille|d action)',
@@ -346,6 +421,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'plan',
     en: { does: 'Carries out a written plan in this session', say: 'execute the plan' },
     fr: { does: 'Exécute un plan déjà écrit, dans la session', say: 'exécute le plan' },
+    source: 'superpowers',
     words: [
       '(execute|suis|applique)[a-z]* (le|ce) plan',
       '(execute|follow|run) the plan',
@@ -355,6 +431,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'plan',
     en: { does: 'Carries out a plan, one agent per task', say: 'execute the plan with agents' },
     fr: { does: 'Exécute un plan en confiant chaque tâche à un agent', say: 'exécute le plan avec des agents' },
+    source: 'superpowers',
     words: [
       'plan avec des agents',
       'plan with (sub)?agents',
@@ -364,6 +441,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'plan',
     en: { does: 'Runs several agents at once on separate tasks', say: 'handle these three bugs in parallel' },
     fr: { does: 'Lance plusieurs agents en même temps sur des tâches séparées', say: 'traite ces trois bugs en parallèle' },
+    source: 'superpowers',
     words: [
       'en parallele',
       'plusieurs agents',
@@ -375,6 +453,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'plan',
     en: { does: 'Works in a separate copy, leaving yours alone', say: 'do this in a worktree' },
     fr: { does: 'Travaille dans une copie à part, sans toucher à l’actuelle', say: 'fais ça dans un worktree' },
+    source: 'superpowers',
     words: [
       'worktree',
     ],
@@ -383,6 +462,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'plan',
     en: { does: 'Wraps up a branch: merge, pull request or discard', say: "it's done, let's integrate the branch" },
     fr: { does: 'Termine une branche : fusion, pull request ou abandon', say: 'c’est fini, on intègre la branche' },
+    source: 'superpowers',
     words: [
       '(fusionne|merge|integre)[a-z]* (la |cette |ma )?branche',
       '(merge|integrate|finish) (the|this|my) branch',
@@ -401,6 +481,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'plan',
     en: { does: 'Keeps Claude working in a loop on one task', say: 'start a Ralph loop on this task' },
     fr: { does: 'Fait travailler Claude en boucle sur une même tâche', say: 'lance une boucle Ralph sur cette tâche' },
+    source: 'ralph',
     words: [
       'ralph',
     ],
@@ -409,6 +490,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'plan',
     en: { does: 'Stops the running Ralph loop', say: 'stop the Ralph loop' },
     fr: { does: 'Arrête la boucle Ralph en cours', say: 'arrête la boucle Ralph' },
+    source: 'ralph',
     words: [
       'arrete[a-z]* (la )?(boucle )?ralph',
       '(stop|cancel) (the )?ralph',
@@ -418,6 +500,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'plan',
     en: { does: 'Explains the Ralph loop and its commands', say: 'how does the Ralph loop work?' },
     fr: { does: 'Explique la boucle Ralph et ses commandes', say: 'comment marche la boucle Ralph ?' },
+    source: 'ralph',
   },
   schedule: {
     group: 'plan',
@@ -437,6 +520,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'code',
     en: { does: 'Finds the real cause of a bug before fixing it', say: 'find out why it crashes' },
     fr: { does: 'Cherche la vraie cause d’un bug avant de corriger', say: 'trouve pourquoi ça plante' },
+    source: 'superpowers',
     words: [
       '(marche|fonctionne|s affiche|s ouvre) (pas|plus)\\b',
       'bugs?\\b(?!.?bount)',
@@ -453,6 +537,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'code',
     en: { does: 'Writes the tests before the code', say: 'do it test-first' },
     fr: { does: 'Écrit les tests avant le code', say: 'fais-le en commençant par les tests' },
+    source: 'superpowers',
     words: [
       'tdd\\b',
       'tests? (avant|d abord)',
@@ -500,6 +585,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'code',
     en: { does: 'Makes Claude prove it works before saying "done"', say: 'prove to me that it works' },
     fr: { does: 'Oblige à prouver que ça marche avant de dire « fini »', say: 'prouve-moi que ça marche' },
+    source: 'superpowers',
     words: [
       'prouve',
       'verifie que (ca|tout) (marche|fonctionne)',
@@ -511,6 +597,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'code',
     en: { does: 'Gets the work reviewed before it is merged', say: 'get it reviewed before merging' },
     fr: { does: 'Fait relire le travail avant de l’intégrer', say: 'fais relire avant de fusionner' },
+    source: 'superpowers',
     words: [
       'fais relire',
       'avant de (fusionner|merger)',
@@ -521,6 +608,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'code',
     en: { does: 'Checks review comments before applying them', say: 'handle the comments from this review' },
     fr: { does: 'Vérifie les remarques d’une relecture avant de les appliquer', say: 'traite les remarques de cette relecture' },
+    source: 'superpowers',
     words: [
       '(remarques|commentaires) (de |d une )(la |cette |l )?(relecture|review|pr)\\b',
       'review (comments|feedback)',
@@ -562,6 +650,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'code',
     en: { does: 'Everything Supabase: database, sign-in, functions', say: 'add sign-in with Supabase' },
     fr: { does: 'Tout ce qui touche à Supabase : base, connexion, fonctions', say: 'ajoute la connexion avec Supabase' },
+    source: 'supabase',
     words: [
       'supabase',
     ],
@@ -570,6 +659,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'code',
     en: { does: 'Designs and speeds up a Postgres database', say: 'this query is slow' },
     fr: { does: 'Conçoit et accélère une base Postgres', say: 'cette requête est lente' },
+    source: 'supabase',
     words: [
       'postgres',
       'requete[a-z ]{0,15}lente',
@@ -583,6 +673,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'code',
     en: { does: 'Makes React or Next.js code faster', say: 'this Next.js page is slow, optimize it' },
     fr: { does: 'Rend du code React ou Next.js plus rapide', say: 'cette page Next.js est lente, optimise-la' },
+    source: 'vercel',
     aliases: ['vercel-react-best-practices'],
     words: [
       'next\\.?js\\b',
@@ -607,6 +698,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'code',
     en: { does: 'Sets up and fixes Sonner toasts', say: "my toasts don't show up" },
     fr: { does: 'Installe et répare les notifications Sonner', say: 'mes toasts n’apparaissent pas' },
+    source: 'emil',
     words: [
       'sonner',
       'toasts?\\b',
@@ -616,6 +708,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'code',
     en: { does: 'Writes modern, safe Swift', say: 'fix this Swift concurrency error' },
     fr: { does: 'Écrit du Swift moderne et sûr', say: 'corrige cette erreur de concurrence Swift' },
+    source: 'emil',
     words: [
       'swift(ui)?\\b',
     ],
@@ -647,6 +740,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'documents',
     en: { does: 'Creates, reads or edits a Word file', say: 'edit this .docx' },
     fr: { does: 'Crée, lit ou modifie un fichier Word', say: 'modifie ce .docx' },
+    source: 'documents',
     words: [
       'docx',
       '(fichier|document|doc) word',
@@ -658,6 +752,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'documents',
     en: { does: 'Reads, merges, splits, fills or creates a PDF', say: 'merge these two PDFs' },
     fr: { does: 'Lit, fusionne, découpe, remplit ou crée un PDF', say: 'fusionne ces deux PDF' },
+    source: 'documents',
     words: [
       'pdfs?\\b',
     ],
@@ -666,6 +761,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'documents',
     en: { does: 'Creates or edits a PowerPoint presentation', say: 'make a 5-slide PowerPoint' },
     fr: { does: 'Crée ou modifie une présentation PowerPoint', say: 'fais un PowerPoint de 5 slides' },
+    source: 'documents',
     words: [
       'pptx',
       'power ?point',
@@ -678,6 +774,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'documents',
     en: { does: 'Creates, cleans or computes an Excel or CSV table', say: 'clean this CSV' },
     fr: { does: 'Crée, nettoie ou calcule un tableau Excel ou CSV', say: 'nettoie ce CSV' },
+    source: 'documents',
     words: [
       'xlsx',
       'excel\\b',
@@ -707,6 +804,17 @@ export const CATALOGUE: Record<string, Entry> = {
       'charts?\\b',
     ],
   },
+  'taste-copywriting': {
+    group: 'documents',
+    en: { does: 'Writes website and interface copy in plain words', say: 'rewrite the copy on this landing page' },
+    fr: { does: 'Écrit les textes d’un site ou d’une interface avec des mots simples', say: 'réécris les textes de cette landing page' },
+    source: 'taste',
+    words: [
+      '(rewrite|write|fix|improve) (the |this |my )?(copy|wording|microcopy)\\b',
+      'copywriting',
+      '(reecris|ecris|ameliore) (les |mes )textes',
+    ],
+  },
   'writing-guidelines': {
     group: 'documents',
     en: { does: 'Reviews a text for style and clarity', say: 'review the writing on this page' },
@@ -722,6 +830,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'web',
     en: { does: 'Reads X, Reddit, YouTube, Instagram and more, never posts', say: 'read this tweet and its replies' },
     fr: { does: 'Lit X, Reddit, YouTube, Instagram et d’autres, sans publier', say: 'lis ce tweet et ses réponses' },
+    source: 'reach',
     words: [
       'tweets?\\b',
       '(sur|de|depuis) (twitter|reddit|youtube|instagram)\\b',
@@ -811,6 +920,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'claude',
     en: { does: 'Creates a skill, tests it and improves it', say: 'turn this method into a skill' },
     fr: { does: 'Crée un skill, le teste et l’améliore', say: 'fais un skill de cette méthode' },
+    source: 'creator',
     words: [
       '(cree|creer|fais|faire)[a-z ]{0,12} skill\\b',
       '(create|make|build|into) a (new )?skill\\b',
@@ -820,6 +930,7 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'claude',
     en: { does: 'Writes a skill and checks that it is followed', say: 'fix this skill, Claude ignores it' },
     fr: { does: 'Écrit un skill et vérifie qu’il est bien suivi', say: 'corrige ce skill, il est mal suivi' },
+    source: 'superpowers',
     words: [
       'corrige[a-z]* (ce|le|mon) skill',
       '(fix|edit) (this|the|my) skill',
@@ -870,11 +981,13 @@ export const CATALOGUE: Record<string, Entry> = {
     group: 'claude',
     en: { does: 'Makes Claude look for the right skill before answering', say: 'which skill does this?' },
     fr: { does: 'Oblige Claude à chercher le bon skill avant de répondre', say: 'quel skill sert à ça ?' },
+    source: 'superpowers',
   },
   'diagnosing-superpowers': {
     group: 'claude',
     en: { does: 'Explains why a session went wrong', say: 'why did that take so long?' },
     fr: { does: 'Explique pourquoi une session s’est mal passée', say: 'pourquoi ça a pris autant de temps ?' },
+    source: 'superpowers',
     words: [
       'pourquoi (ca|tu) (a|as) (pris|mis)',
       'session[a-z ]{0,15}mal passe',

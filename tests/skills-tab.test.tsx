@@ -1,3 +1,4 @@
+import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
 import { CATALOGUE } from '../hooks/catalogue'
@@ -87,10 +88,12 @@ test('unknown skills are listed, commands and doubles are not', async ($, on) =>
   await ui.unmount()
 })
 
-test('search ignores accents, and the language switch is kept', async ($, on) => {
+test('the tab is in English first; search ignores accents, and the language switch is kept', async ($, on) => {
   mock.store(on)
   on('command.list', () => ({ value: [...FEW] }))
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ key: 'group:animate' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Used in this session/ })).toBeDefined()
   await ui.press({ key: 'language' })
   expect(await ui.find({ type: 'Text', text: /Animer/ })).toBeDefined()
   await ui.input({ key: 'search', text: 'zero' })
@@ -98,6 +101,171 @@ test('search ignores accents, and the language switch is kept', async ($, on) =>
   expect(await ui.find({ key: 'skill:anthropic-skills:pdf' })).toBe(undefined)
   await ui.input({ key: 'search', text: 'zzz' })
   expect(await ui.find({ type: 'Text', text: /Rien pour/ })).toBeDefined()
+  await ui.unmount()
+})
+
+// The engine beneath, for a session with turns.
+const engine = (on: On, commands: readonly object[]) => {
+  const status: (string | undefined)[] = []
+  mock.store(on)
+  on('command.list', () => ({ value: [...commands] }) as never)
+  on('ui.status', (_, e) => {
+    status.push(e.text)
+
+    return { value: undefined } as never
+  })
+  on('session.surface', () => ({ value: null }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000, tokens: 20000 }, rateLimits: [] } }) as never)
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', () => ({ text: '' }))
+  on('skill.prompt', (_, e) => ({ text: e.text }))
+  on('tool.call', () => ({ result: {}, text: 'y'.repeat(4000) }) as never)
+
+  return status
+}
+
+test('the tab shows what was used, by whom, how much and when', async ($, on) => {
+  const status = engine(on, FEW)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /None yet/ })).toBeDefined()
+
+  await $.turn.start({ text: 'animate the menu', turnId: '1' })
+  await $.tool.call({ tool: 'Skill', skill: 'animate' })
+  await $.skill.prompt({ skill: 'animate', text: 'x'.repeat(8000) })
+  await $.tool.call({ tool: 'Read', file_path: '/home/me/.claude/skills/animate/springs.md' })
+  expect(status.at(-1)).toBe('Skills in use: animate')
+  expect(await ui.find({ type: 'Text', text: /in use now/ })).toBeDefined()
+  await $.turn.complete({ text: 'done', turnId: '1', reason: 'answer' } as never)
+  expect(status.at(-1)).toBe('Skills used: animate')
+
+  // Typed as /name: loaded before its message starts.
+  await $.skill.prompt({ skill: 'anthropic-skills:pdf', text: 'x'.repeat(400) })
+  await $.turn.start({ text: '/pdf', turnId: '2' })
+  expect(status.at(-1)).toBe('Skills used: animate, pdf')
+  expect(await ui.find({ type: 'Text', text: /Claude called it, about 3.0k tokens \(15%\), 1 of its files read/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /You called it, about 100 tokens \(< 1%\)/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /1 message ago/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /2 skills, about 3.1k tokens, 16% of the conversation/ })).toBeDefined()
+  await ui.press({ key: 'used:animate' })
+  expect(await ui.find({ type: 'Text', text: /springs.md/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('the line above the prompt says what is in use, then what was', async ($, on) => {
+  engine(on, FEW)
+  const ui = async () => {
+    const band = await $.ui.mount({ ...BAND, surface: 'terminal' }).catch(() => undefined)
+    const text = (await band?.find({ key: 'line' }))?.text
+    await band?.unmount()
+
+    return text
+  }
+  expect(await ui()).toBe(undefined)
+  await $.turn.start({ text: 'animate the menu', turnId: '1' })
+  await $.skill.prompt({ skill: 'animate', text: 'x' })
+  expect(await ui()).toMatch(/Skills in use: animate/)
+  await $.turn.complete({ text: 'done', turnId: '1', reason: 'answer' } as never)
+  expect(await ui()).toMatch(/Skills used: animate/)
+})
+
+test('a conversation picked up again keeps its skills', async ($, on) => {
+  engine(on, FEW)
+  on('command.register', () => ({ value: { command: 'skills-tab' } }) as never)
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.messages', () => ({
+    value: [
+      { role: 'user', content: [{ type: 'text', text: '<system-reminder>x</system-reminder>' }, { type: 'text', text: 'animate this' }] },
+      { role: 'assistant', content: [{ type: 'tool_use', id: 'a', name: 'Skill', input: { skill: 'animate' } }] },
+      {
+        role: 'user',
+        content: [
+          { type: 'tool_result', tool_use_id: 'a', content: 'Launching skill: animate' },
+          { type: 'text', text: `Base directory for this skill: /me/.claude/skills/animate\n${'x'.repeat(7943)}` },
+        ],
+      },
+      { role: 'assistant', content: [{ type: 'tool_use', id: 'b', name: 'Read', input: { file_path: '/me/.claude/skills/animate/springs.md' } }] },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'b', content: 'y'.repeat(4000) }] },
+      { role: 'user', content: 'thanks' },
+    ],
+  }) as never)
+  await $.session.start({ cwd: '/', surface: null, isInteractive: false })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /Claude called it, about 3.0k tokens, 1 of its files read/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /1 message ago/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a skill the message names and Claude leaves out is pointed at', async ($, on) => {
+  const all = [...FEW, { name: 'frontend-design:frontend-design', description: '', source: 'plugin' }]
+  engine(on, all)
+  const shown = async () => {
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' }).catch(() => undefined)
+    const row = await ui?.find({ type: 'Text', text: /did not load it/ })
+    await ui?.unmount()
+
+    return row?.text
+  }
+  let turn = 0
+  const say = async (text: string, loads?: string) => {
+    const turnId = String(++turn)
+    await $.turn.start({ text, turnId })
+    if (loads) await $.skill.prompt({ skill: loads, text: 'x' })
+    await $.turn.complete({ text: 'done', turnId, reason: 'answer' } as never)
+  }
+  await say('utilise bien le front end design pour cette page')
+  expect(await shown()).toBe('You named frontend-design, but Claude did not load it.')
+  await say('animate this and run it')
+  expect(await shown()).toBe(undefined)
+  await say('do it without the frontend-design skill')
+  expect(await shown()).toBe(undefined)
+  await say('use the animate skill')
+  expect(await shown()).toBe('You named animate, but Claude did not load it.')
+  await say('use the frontend-design skill', 'frontend-design:frontend-design')
+  expect(await shown()).toBe(undefined)
+  await say('use the frontend-design skill again')
+  expect(await shown()).toBe(undefined)
+})
+
+test('a skill to install comes up only when none of yours fits', async ($, on) => {
+  engine(on, FEW)
+  on('env.get', () => ({ value: undefined }))
+  on('prompt.submit', (_, e) => ({ text: e.text, context: e.context }))
+  const first = async (text: string) => {
+    const sent = await $.prompt.submit({ text, wait: false, origin: { kind: 'bridge' } } as never)
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' }).catch(() => undefined)
+    const key = (await ui?.find({ type: 'Button' }))?.key
+    const isMissing = Boolean(await ui?.find({ type: 'Text', text: /not installed/ }))
+    await ui?.unmount()
+
+    return [key, isMissing, sent.context?.length ?? 0]
+  }
+  expect(await first('merge these PDFs')).toEqual(['suggest:anthropic-skills:pdf', false, 1])
+  expect(await first('this page jumps while it loads')).toEqual(['suggest:fix-layout-shift', true, 0])
+  // Merged into another skill by its author: the new one is offered.
+  expect(await first('there are too many animations')).toEqual(['suggest:animate', false, 1])
+  expect(await first('this scroll is janky')).toEqual(['suggest:improve-animations', true, 0])
+  expect(await first('thanks')).toEqual([undefined, false, 0])
+})
+
+test('search also looks in the marketplaces on this machine', async ($, on) => {
+  engine(on, FEW)
+  on('env.get', () => ({ value: '/cfg' }))
+  on('fs.read', (_, e) => ({
+    value: e.path.endsWith('known_marketplaces.json')
+      ? JSON.stringify({ official: { installLocation: '/m' } })
+      : JSON.stringify({ plugins: [{ name: 'stripe', description: 'Payments with Stripe', homepage: 'https://stripe.com' }] }),
+  }) as never)
+  const filled: string[] = []
+  on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
+  on('prompt.fill', (_, e) => {
+    filled.push(e.text)
+
+    return { isFilled: true, text: e.text, cursor: 0 }
+  })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.input({ key: 'search', text: 'payments' })
+  await ui.press({ key: 'offer:stripe@official' })
+  expect(filled).toEqual(['/plugin install stripe@official'])
   await ui.unmount()
 })
 
@@ -159,7 +327,7 @@ test('every example in the catalogue brings up its own skill or a near one', asy
     for (const text of [entry.en.say, entry.fr.say]) {
       await $.prompt.submit({ text, wait: false, origin: { kind: 'bridge' } } as never)
       const ui = await $.ui.mount({ ...BAND, surface: 'desktop' }).catch(() => undefined)
-      if (!(await ui?.find({ key: `suggest:${name}` }))) missed.push(`${name}: ${text}`)
+      if (!(await ui?.find({ key: `suggest:${name}` })) && !entry.mergedInto) missed.push(`${name}: ${text}`)
       await ui?.unmount()
     }
   }

@@ -1,8 +1,9 @@
 import type { CommandInfo } from 'claude-code'
 
 import type { Language } from '../types'
-import { CATALOGUE } from './catalogue'
+import { CATALOGUE, SOURCES } from './catalogue'
 import type { Entry, Group } from './catalogue'
+import { plain, shortName } from './names'
 
 export type Skill = {
   name: string
@@ -10,6 +11,7 @@ export type Skill = {
   does: string
   say: string
   isManual: boolean
+  isInstalled: boolean
   entry?: Entry
 }
 
@@ -17,20 +19,22 @@ const MAX_SUGGESTED = 2
 // In a long pasted text words turn up by chance: only its start is read.
 const START = 300
 
-const ENTRIES = Object.values(CATALOGUE)
+const NAMED = Object.entries(CATALOGUE)
 const BY_NAME = new Map(
-  Object.entries(CATALOGUE).flatMap(([name, entry]) =>
+  NAMED.flatMap(([name, entry]) =>
     [name, ...(entry.aliases ?? [])].map(known => [known, entry] as const),
   ),
 )
 const PATTERNS = new Map(
-  ENTRIES.map(entry => [
+  NAMED.map(([, entry]) => [
     entry,
     (entry.words ?? []).map(word => new RegExp(`(?:^|[^a-z0-9])(?:${word})`)),
   ]),
 )
 
-export const shortName = (name: string) => name.slice(name.lastIndexOf(':') + 1)
+export const entryNamed = (name: string) => BY_NAME.get(name) ?? BY_NAME.get(shortName(name))
+
+export const sourceOf = (s: Skill) => (s.entry?.source ? SOURCES[s.entry.source] : undefined)
 
 const entryOf = (c: CommandInfo) =>
   BY_NAME.get(c.name) ??
@@ -55,6 +59,7 @@ export const skillsFrom = (
         group: entry.group,
         ...entry[language],
         isManual: entry.isManual ?? false,
+        isInstalled: true,
         entry,
       })
     } else if (c.source !== 'builtin' && !builtinPlugins.has(c.plugin ?? '')) {
@@ -65,24 +70,38 @@ export const skillsFrom = (
         does: c.description,
         say: '',
         isManual: false,
+        isInstalled: true,
       })
     }
   }
 
   return [
-    ...ENTRIES.flatMap(entry => known.get(entry) ?? []),
+    ...NAMED.flatMap(([, entry]) => known.get(entry) ?? []),
     ...others.values(),
   ]
 }
 
-const plain = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[’']/g, ' ')
-    .toLowerCase()
+// The catalogue's skills this person could add.
+export const missingFrom = (skills: readonly Skill[], language: Language): Skill[] => {
+  const have = new Set(skills.map(s => s.entry))
 
-export const search = (skills: readonly Skill[], asked: string, groupName: (g: Group) => string) => {
+  return NAMED.filter(([, e]) => e.source && !e.mergedInto && !have.has(e)).map(
+    ([name, entry]) => ({
+      name,
+      group: entry.group,
+      ...entry[language],
+      isManual: entry.isManual ?? false,
+      isInstalled: false,
+      entry,
+    }),
+  )
+}
+
+export const search = (
+  skills: readonly Skill[],
+  asked: string,
+  groupName: (g: Group) => string,
+) => {
   const words = plain(asked).split(/\s+/).filter(Boolean)
 
   return skills.filter(s => {
@@ -108,17 +127,25 @@ export const suggest = (
   skills: readonly Skill[],
   request: string,
   ignored: readonly string[],
+  // The person's skills, when `skills` holds others.
+  installed: readonly Skill[] = skills,
 ): Skill[] => {
   const text = plain(withoutLinks(request).trimStart().slice(0, START))
   if (text.trim() === '' || /^\s*[/!#]/.test(text)) return []
-  const strength = (s: Skill) => {
-    const patterns = (s.entry && PATTERNS.get(s.entry)) ?? []
-    const longest = Math.max(
+  const have = new Set(installed.map(s => s.entry))
+  const longest = (entry: Entry) =>
+    Math.max(
       0,
-      ...patterns.map(pattern => pattern.exec(text)?.[0].trim().length ?? 0),
+      ...(PATTERNS.get(entry) ?? []).map(p => p.exec(text)?.[0].trim().length ?? 0),
     )
+  const strength = ({ entry }: Skill) => {
+    if (!entry) return 0
+    const own = longest(entry)
+    const merged = NAMED.filter(
+      ([, e]) => e.mergedInto && CATALOGUE[e.mergedInto] === entry && !have.has(e),
+    ).map(([, e]) => longest(e))
 
-    return s.entry?.isBroad ? Math.min(1, longest) : longest
+    return Math.max(entry.isBroad ? Math.min(1, own) : own, ...merged)
   }
 
   return skills

@@ -3,9 +3,14 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Language } from '../types'
 import { GROUPS } from './catalogue'
-import { search, shortName, skillsFrom, suggest } from './skills'
+import { namedIn, shortName } from './names'
+import { loadOffers, searchOffers } from './shop'
+import type { Offer } from './shop'
+import { entryNamed, missingFrom, search, skillsFrom, sourceOf, suggest } from './skills'
 import type { Skill } from './skills'
-import { STRINGS } from './strings'
+import { count, STRINGS } from './strings'
+import { addUse, heaviestFirst, readingsIn, readsFiles, tokensOf, usesIn } from './usage'
+import type { Reading } from './usage'
 
 const TAB = 'skills-tab'
 
@@ -19,19 +24,17 @@ const suggested = atom({ plugin: 'skills-tab', key: 'suggested' } as const, [])
 const ignored = atom({ plugin: 'skills-tab', key: 'ignored' } as const, [])
 const mentioned = atom({ plugin: 'skills-tab', key: 'mentioned' } as const, [])
 const isSuggesting = atom({ plugin: 'skills-tab', key: 'isSuggesting' } as const, true)
+// What the session made of its skills, the number of the message under way, and
+// the skills the last message named that Claude did not load.
+const used = atom({ plugin: 'skills-tab', key: 'used' } as const, [])
+const message = atom({ plugin: 'skills-tab', key: 'message' } as const, 0)
+const isWorking = atom({ plugin: 'skills-tab', key: 'isWorking' } as const, false)
+const skipped = atom({ plugin: 'skills-tab', key: 'skipped' } as const, [])
+const contextTokens = atom({ plugin: 'skills-tab', key: 'contextTokens' } as const, 0)
 
 const setLanguage = async ($: EngineInterface, to: Language) => {
   await $.store.set('language', to)
   await update($, language, () => to)
-}
-
-const firstLanguage = async ($: EngineInterface): Promise<Language> => {
-  const kept = await $.store.get('language')
-  if (kept === 'en' || kept === 'fr') return kept
-  const locale =
-    (await $.env.get('LC_ALL')) || (await $.env.get('LC_MESSAGES')) || (await $.env.get('LANG'))
-
-  return locale?.startsWith('fr') ? 'fr' : 'en'
 }
 
 const readSkills = async ($: EngineInterface): Promise<Skill[]> => {
@@ -50,10 +53,29 @@ const putInChat = async ($: EngineInterface, name: string) => {
   if (!isFilled) $.ui.toast(STRINGS[await read($, language)].typeIt(name))
 }
 
+// An install command replaces nothing the person was writing.
+const putInstall = async ($: EngineInterface, install: string) => {
+  const command = `/plugin install ${install}`
+  const { text } = await $.prompt.read()
+  if (text.trim() === '' && (await $.prompt.fill({ text: command })).isFilled) return
+  await $.ui.copy({ text: command })
+  $.ui.toast(STRINGS[await read($, language)].copied(command))
+}
+
+const openTab = ($: EngineInterface, title: string) =>
+  $.ui.open({ id: 'skills-tab', title, focus: true, columns: 56, rows: 24 })
+
+// The person's own skills first. One they don't have only comes up when none of
+// theirs fits.
 const suggestFor = async ($: EngineInterface, request: string): Promise<Skill[]> => {
-  const found = (await read($, isSuggesting))
-    ? suggest(await readSkills($), request, await read($, ignored))
-    : []
+  const isOn = await read($, isSuggesting)
+  const mine = isOn ? await readSkills($) : []
+  const without = await read($, ignored)
+  const own = suggest(mine, request, without)
+  const found =
+    own.length > 0 || !isOn
+      ? own
+      : suggest(missingFrom(mine, await read($, language)), request, without, mine).slice(0, 1)
   const names = found.map(s => s.name)
   if (names.join() !== (await read($, suggested)).join()) {
     await update($, suggested, () => names)
@@ -71,49 +93,182 @@ const follow = async ($: EngineInterface, text: string) => {
   if (text === draft) await suggestFor($, text)
 }
 
+// The skills in use now, or else the ones used so far.
+const readLine = async ($: EngineInterface) => {
+  const uses = await read($, used)
+  const now = await read($, message)
+  const t = STRINGS[await read($, language)]
+  const current = (await read($, isWorking)) ? uses.filter(u => u.message === now) : []
+  const names = (current.length > 0 ? current : uses).map(u => u.name).join(', ')
+  if (names === '') return undefined
+
+  return current.length > 0
+    ? { isNow: true, text: t.using(names) }
+    : { isNow: false, text: t.usedSoFar(names) }
+}
+
+// The line is drawn above the prompt. A session with nothing to draw on, as
+// under Remote Control, is told it as a status instead.
+const showStatus = async ($: EngineInterface) => {
+  if ((await $.session.surface()) === null) $.ui.status((await readLine($))?.text)
+}
+
+const note = async ($: EngineInterface, seen: Reading) => {
+  // A skill called with /name is loaded just before its message starts.
+  const now = (await read($, message)) + ((await read($, isWorking)) ? 0 : 1)
+  await update($, used, uses => addUse(uses, seen, now))
+  await showStatus($)
+}
+
+const namesOf = async ($: EngineInterface) =>
+  new Set([
+    ...(await readSkills($)).map(s => shortName(s.name)),
+    ...(await read($, used)).map(u => u.name),
+  ])
+
+// Files of a skill that Claude reads after loading it, or in place of it.
+const noteFiles = async ($: EngineInterface, text: string, output: string) => {
+  for (const seen of readingsIn(text, output, await namesOf($))) await note($, seen)
+}
+
+// A conversation picked up again: its skills are found in its messages.
+const recall = async ($: EngineInterface) => {
+  if ((await read($, used)).length > 0) return
+  const messages = await $.session.messages({ as: 'api' })
+  if (!Array.isArray(messages)) return
+  const before = usesIn(messages, await namesOf($))
+  if (before.used.length === 0) return
+  await update($, used, () => before.used)
+  await update($, message, () => before.message)
+  await showStatus($)
+}
+
+const measure = async ($: EngineInterface) => {
+  const { context } = await $.session.usage()
+  await update($, contextTokens, () => context.tokens ?? 0)
+}
+
+// The skills Claude itself asked for, until their text is handed to it.
+const asked = new Set<string>()
+let request = ''
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    const first = await firstLanguage($)
-    await update($, language, () => first)
+    const spoken = await $.store.get('language')
+    await update($, language, () => (spoken === 'fr' ? 'fr' : 'en'))
     const kept = await $.store.get('suggestions')
     await update($, isSuggesting, () => kept !== 'off')
     await $.command.register({
       name: TAB,
       description:
-        first === 'fr'
-          ? 'Ouvre l’onglet de tes skills, rangés par besoin et expliqués'
-          : 'Open the tab of your skills, grouped by need and explained',
+        spoken === 'fr'
+          ? 'Montre les skills utilisés dans cette session, et ce que font les tiens'
+          : 'See the skills used in this session, and what each of yours does',
       argumentHint: '[en|fr]',
       aliases: ['mes-skills'],
       immediate: true,
     })
+    await recall($).catch(() => {})
 
     return next(e)
   })
 
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId !== undefined) return next(e)
+    request = e.text
+    await update($, message, n => n + 1)
+    await update($, isWorking, () => true)
+    await update($, skipped, () => [])
+
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
+  on('turn.complete', async ($, e, next) => {
+    if (e.agentId !== undefined) return next(e)
+    await update($, isWorking, () => false)
+    const uses = await read($, used)
+    if (e.reason === 'answer') {
+      const names = (await readSkills($)).map(s => shortName(s.name))
+      const missed = namedIn(request, names).filter(name => !uses.some(u => u.name === name))
+      await update($, skipped, () => missed)
+    }
+    await showStatus($)
+    void measure($).catch(() => {})
+
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
+  on('tool.call', { tool: 'Skill' }, async ($, e, next) => {
+    asked.add(shortName(e.skill))
+
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
+  on('skill.prompt', async ($, e, next) => {
+    const given = await next(e)
+    const name = shortName(e.skill)
+    if (name !== TAB) {
+      await note($, {
+        name,
+        by: asked.delete(name) ? 'claude' : 'you',
+        loads: 1,
+        characters: given.text.length,
+        files: [],
+      })
+    }
+
+    return given
+  }).catch(($, e, next) => next(e))
+
+  on('tool.call', { tool: 'Read' }, async ($, e, next) => {
+    const ran = await next(e)
+    if (ran.deny === undefined && !ran.isError && e.file_path.includes('skills/')) {
+      await noteFiles($, e.file_path, ran.text ?? '')
+    }
+
+    return ran
+  }).catch(($, e, next) => next(e))
+
+  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
+    const ran = await next(e)
+    if (
+      ran.deny === undefined &&
+      !ran.isError &&
+      e.command.includes('skills/') &&
+      readsFiles(e.command)
+    ) {
+      await noteFiles($, e.command, ran.text ?? '')
+    }
+
+    return ran
+  }).catch(($, e, next) => next(e))
+
   on('command.run', { command: 'skills-tab' }, async ($, e) => {
-    const asked = e.args.trim()
-    if (asked === 'en' || asked === 'fr') await setLanguage($, asked)
-    const t = STRINGS[await read($, language)]
+    const to = e.args.trim()
+    if (to === 'en' || to === 'fr') await setLanguage($, to)
+    const spokenNow = await read($, language)
+    const t = STRINGS[spokenNow]
     await update($, searched, () => '')
-    const { isPlaced } = await $.ui.open({
-      id: TAB,
-      title: t.title,
-      focus: true,
-      columns: 56,
-      rows: 24,
-    })
+    await loadOffers($).catch(() => [])
+    await measure($).catch(() => {})
+    const { isPlaced } = await openTab($, t.title)
     if (isPlaced) return { text: t.opened }
 
     // Nowhere to draw a tab: the list goes in the conversation instead.
     const skills = await readSkills($)
+    const uses = heaviestFirst(await read($, used))
+    const session = [
+      t.session,
+      ...(uses.length === 0 ? [`  ${t.noneUsed}`] : []),
+      ...uses.map(u => `  ${u.name}: ${t.use1(u, count(tokensOf(u.characters), spokenNow), undefined)}`),
+    ].join('\n')
     const lists = GROUPS.flatMap(group => {
       const rows = skills.filter(s => s.group === group).map(s => `  /${s.name}: ${s.does}`)
 
       return rows.length === 0 ? [] : [[t.groups[group], ...rows].join('\n')]
     })
 
-    return { text: lists.join('\n\n') }
+    return { text: [session, ...lists].join('\n\n') }
   })
 
   on('prompt.edit', async ($, e, next) => {
@@ -139,7 +294,9 @@ export const register: Register = on => {
     if (!isRemote || e.isMeta || e.command) return next(e)
 
     const before = await read($, mentioned)
-    const fresh = (await suggestFor($, e.text)).filter(s => !before.includes(s.name))
+    const fresh = (await suggestFor($, e.text)).filter(
+      s => s.isInstalled && !before.includes(s.name),
+    )
     if (fresh.length === 0) return next(e)
     await update($, mentioned, names => [...names, ...fresh.map(s => s.name)])
     const list = fresh.map(s => `/${s.name} (${s.does})`).join(', ')
@@ -150,10 +307,14 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const names = await read($, suggested)
-    if (e.props.hasSurvey || names.length === 0) return next(e)
+    const missed = names.length > 0 ? [] : (await read($, skipped)).slice(0, 2)
+    const line = names.length + missed.length > 0 ? undefined : await readLine($)
+    if (e.props.hasSurvey || (names.length + missed.length === 0 && !line)) return next(e)
     const { Box, Text, Button } = $.ui.resolve(e)
-    const t = STRINGS[await read($, language)]
-    const skills = await readSkills($)
+    const spoken = await read($, language)
+    const t = STRINGS[spoken]
+    const mine = await readSkills($)
+    const skills = [...mine, ...missingFrom(mine, spoken)]
 
     return (
       <Box flexDirection="column">
@@ -164,8 +325,11 @@ export const register: Register = on => {
               plain
               label={`/${shortName(s.name)}`}
               onPress={async () => {
-                await putInChat($, s.name)
                 await update($, suggested, () => [])
+                if (s.isInstalled) return putInChat($, s.name)
+                await update($, openGroup, () => 'missing')
+                await update($, openSkill, () => s.name)
+                await openTab($, t.title)
               }}
             >
               <Text weight="semibold" color="suggestion">
@@ -175,6 +339,7 @@ export const register: Register = on => {
             <Box flexShrink={1}>
               <Text wrap="end">{s.does}</Text>
             </Box>
+            {!s.isInstalled && <Text dimColor>({t.notInstalled})</Text>}
             <Button
               key={`ignore:${s.name}`}
               plain
@@ -187,20 +352,71 @@ export const register: Register = on => {
             />
           </Box>
         ))}
+        {line && (
+          <Button key="line" plain label={line.text} onPress={() => openTab($, t.title)}>
+            <Text color={line.isNow ? 'success' : 'text'} dimColor={!line.isNow}>
+              {line.text}
+            </Text>
+          </Button>
+        )}
+        {missed.map(name => (
+          <Box gap={1}>
+            <Box flexShrink={1}>
+              <Text color="warning" wrap="end">
+                {t.skipped(name)}
+              </Text>
+            </Box>
+            <Button
+              key={`missed:${name}`}
+              plain
+              label={t.use}
+              onPress={async () => {
+                const skill = mine.find(s => shortName(s.name) === name)
+                await update($, skipped, () => [])
+                if (skill) await putInChat($, skill.name)
+              }}
+            />
+            <Button
+              key={`forget:${name}`}
+              plain
+              dimColor
+              label={t.ignore}
+              onPress={() => update($, skipped, list => list.filter(n => n !== name))}
+            />
+          </Box>
+        ))}
       </Box>
     )
   })
 
   on('ui.render', { component: 'Pane', requestId: TAB }, async ($, e) => {
-    const { Box, Text, Button, Input } = $.ui.resolve(e)
-    const skills = await readSkills($)
-
-    if (e.props.placement === 'widget') {
-      return <Text>{skills.length} skills</Text>
-    }
-
+    const { Box, Text, Button, Input, Link } = $.ui.resolve(e)
     const spoken = await read($, language)
     const t = STRINGS[spoken]
+    const uses = heaviestFirst(await read($, used))
+    const now = await read($, message)
+    const busy = await read($, isWorking)
+    const context = await read($, contextTokens)
+    const total = tokensOf(uses.reduce((sum, u) => sum + u.characters, 0))
+    // Skills loaded since the last measure can outweigh it: then no share.
+    const share = (tokens: number) => (context > total ? (100 * tokens) / context : undefined)
+
+    if (e.props.placement === 'widget') {
+      return (
+        <Box flexDirection="column">
+          <Text weight="semibold">{t.session}</Text>
+          {uses.length === 0 && <Text dimColor>{t.noneUsed}</Text>}
+          {uses.map(u => (
+            <Text>
+              {u.name} <Text dimColor>{t.when(busy, now - u.message)}</Text>
+            </Text>
+          ))}
+        </Box>
+      )
+    }
+
+    const skills = await readSkills($)
+    const missing = missingFrom(skills, spoken)
     const asked = (await read($, searched)).trim()
     const group = await read($, openGroup)
     const open = await read($, openSkill)
@@ -208,6 +424,7 @@ export const register: Register = on => {
 
     const row = (s: Skill) => {
       const isOpen = s.name === open
+      const source = sourceOf(s)
 
       return (
         <Box flexDirection="column">
@@ -227,11 +444,69 @@ export const register: Register = on => {
             {isOpen && s.isManual && <Text dimColor>{t.manual}</Text>}
             {isOpen && (
               <Box>
+                {s.isInstalled ? (
+                  <Button
+                    key={`use:${s.name}`}
+                    variant="primary"
+                    label={t.use}
+                    onPress={() => putInChat($, s.name)}
+                  />
+                ) : (
+                  source && (
+                    <Button
+                      key={`add:${s.name}`}
+                      variant="primary"
+                      label={t.install}
+                      onPress={() => putInstall($, source.install)}
+                    />
+                  )
+                )}
+              </Box>
+            )}
+            {isOpen && !s.isInstalled && source && (
+              <Link href={`https://github.com/${source.repo}`} label={`${t.see}: ${source.repo}`} />
+            )}
+          </Box>
+        </Box>
+      )
+    }
+
+    const useRow = (u: (typeof uses)[number]) => {
+      const key = `used:${u.name}`
+      const isOpen = open === key
+      const tokens = tokensOf(u.characters)
+      const does = entryNamed(u.name)?.[spoken].does
+      const isNow = busy && u.message === now
+
+      return (
+        <Box flexDirection="column">
+          <Button
+            key={key}
+            plain
+            label={u.name}
+            onPress={() => update($, openSkill, n => (n === key ? '' : key))}
+          >
+            <Text weight="semibold" color={isNow ? 'success' : isOpen ? 'suggestion' : 'text'}>
+              {u.name}
+            </Text>
+            <Text dimColor={!isNow} color={isNow ? 'success' : 'text'}>
+              {' '}
+              {t.when(busy, now - u.message)}
+            </Text>
+          </Button>
+          <Box paddingLeft={2} flexDirection="column">
+            <Text>{t.use1(u, count(tokens, spoken), share(tokens))}</Text>
+            {isOpen && does && <Text dimColor>{does}</Text>}
+            {isOpen && u.files.length > 0 && <Text dimColor>{t.filesOf(u.files.join(', '))}</Text>}
+            {isOpen && (
+              <Box>
                 <Button
-                  key={`use:${s.name}`}
+                  key={`ask:${u.name}`}
                   variant="primary"
-                  label={t.use}
-                  onPress={() => putInChat($, s.name)}
+                  label={t.ask}
+                  onPress={async () => {
+                    await $.prompt.fill({ text: t.question(u.name) })
+                  }}
                 />
               </Box>
             )}
@@ -240,7 +515,45 @@ export const register: Register = on => {
       )
     }
 
+    const offerRow = (o: Offer) => (
+      <Box flexDirection="column">
+        <Text weight="semibold">{o.name}</Text>
+        <Box paddingLeft={2} flexDirection="column">
+          <Text maxLines={2}>{o.does}</Text>
+          {o.home && <Link href={o.home} label={o.home.replace('https://', '')} />}
+          <Box>
+            <Button
+              key={`offer:${o.install}`}
+              label={t.install}
+              onPress={() => putInstall($, o.install)}
+            />
+          </Box>
+        </Box>
+      </Box>
+    )
+
+    const groupHead = (key: string, label: string, size: number) => (
+      <Button
+        key={`group:${key}`}
+        plain
+        label={label}
+        onPress={() => update($, openGroup, open => (open === key ? '' : key))}
+      >
+        <Text weight="semibold">
+          {key === group ? '- ' : '+ '}
+          {label}
+        </Text>
+        <Text dimColor> {String(size)}</Text>
+      </Button>
+    )
+
     const found = asked === '' ? [] : search(skills, asked, g => t.groups[g])
+    const foundMissing = asked === '' ? [] : search(missing, asked, g => t.groups[g])
+    const { value: plugins } = await $.state.get({ plugin: 'engine', key: 'plugins' } as const)
+    const offers =
+      asked === ''
+        ? []
+        : searchOffers(await loadOffers($).catch(() => []), asked, new Set(plugins?.map(p => p.name)))
 
     return (
       <Box flexDirection="column" gap={1}>
@@ -259,6 +572,24 @@ export const register: Register = on => {
               {found.length === 0 ? t.nothing(asked) : t.found(found.length, asked)}
             </Text>
             {found.map(row)}
+            {foundMissing.length > 0 && <Text weight="semibold">{t.toAdd}</Text>}
+            {foundMissing.map(row)}
+            {offers.length > 0 && <Text weight="semibold">{t.offers}</Text>}
+            {offers.map(offerRow)}
+          </Box>
+        )}
+        {asked === '' && (
+          <Box flexDirection="column">
+            <Text weight="semibold">{t.session}</Text>
+            {uses.length === 0 && <Text dimColor>{t.noneUsed}</Text>}
+            {uses.length > 1 && (
+              <Text dimColor>{t.total(uses.length, count(total, spoken), share(total))}</Text>
+            )}
+            {uses.length > 0 && (
+              <Box flexDirection="column" gap={1} paddingLeft={2} paddingTop={1}>
+                {uses.map(useRow)}
+              </Box>
+            )}
           </Box>
         )}
         {asked === '' && (
@@ -266,36 +597,29 @@ export const register: Register = on => {
             {GROUPS.map(g => {
               const its = skills.filter(s => s.group === g)
               if (its.length === 0) return null
-              const isOpen = g === group
 
               return (
                 <Box flexDirection="column">
-                  <Button
-                    key={`group:${g}`}
-                    plain
-                    label={t.groups[g]}
-                    onPress={() => update($, openGroup, now => (now === g ? '' : g))}
-                  >
-                    <Text weight="semibold">
-                      {isOpen ? '- ' : '+ '}
-                      {t.groups[g]}
-                    </Text>
-                    <Text dimColor> {String(its.length)}</Text>
-                  </Button>
-                  {isOpen && (
-                    <Box
-                      flexDirection="column"
-                      gap={1}
-                      paddingLeft={2}
-                      paddingTop={1}
-                      paddingBottom={1}
-                    >
+                  {groupHead(g, t.groups[g], its.length)}
+                  {g === group && (
+                    <Box flexDirection="column" gap={1} paddingLeft={2} paddingTop={1} paddingBottom={1}>
                       {its.map(row)}
                     </Box>
                   )}
                 </Box>
               )
             })}
+          </Box>
+        )}
+        {asked === '' && missing.length > 0 && (
+          <Box flexDirection="column">
+            {groupHead('missing', t.toAdd, missing.length)}
+            {group === 'missing' && (
+              <Box flexDirection="column" gap={1} paddingLeft={2} paddingTop={1} paddingBottom={1}>
+                <Text dimColor>{t.toAddHint}</Text>
+                {missing.map(row)}
+              </Box>
+            )}
           </Box>
         )}
         {asked === '' && <Text dimColor>{t.hint}</Text>}

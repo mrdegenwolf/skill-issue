@@ -1,4 +1,4 @@
-import type { Language } from '../types'
+import type { Language, Use } from '../types'
 import type { Group } from './catalogue'
 
 type Strings = {
@@ -17,10 +17,39 @@ type Strings = {
   hint: string
   suggestions: (isOn: boolean) => string
   otherLanguage: string
+  session: string
+  noneUsed: string
+  total: (skills: number, tokens: string, share: number | undefined) => string
+  when: (isWorking: boolean, messagesAgo: number) => string
+  use1: (use: Use, tokens: string, share: number | undefined) => string
+  filesOf: (files: string) => string
+  ask: string
+  question: (name: string) => string
+  skipped: (name: string) => string
+  using: (names: string) => string
+  usedSoFar: (names: string) => string
+  toAdd: string
+  toAddHint: string
+  notInstalled: string
+  see: string
+  install: string
+  copied: (command: string) => string
+  offers: string
   ignore: string
   // Read by Claude, not by the person: see `prompt.submit` in register.tsx.
   mention: (skills: string) => string
 }
+
+const percent = (share: number, language: Language) => {
+  const gap = language === 'fr' ? ' ' : ''
+
+  return share < 1 ? `< 1${gap}%` : `${Math.round(share)}${gap}%`
+}
+
+export const count = (tokens: number, language: Language) =>
+  tokens < 1000
+    ? String(tokens)
+    : `${(tokens / 1000).toFixed(1).replace('.', language === 'fr' ? ',' : '.')}k`
 
 export const STRINGS: Record<Language, Strings> = {
   en: {
@@ -51,6 +80,34 @@ export const STRINGS: Record<Language, Strings> = {
     hint: 'No need to remember names: say what you want and Claude picks the skill.',
     suggestions: isOn => `Suggestions while I type: ${isOn ? 'on' : 'off'}`,
     otherLanguage: 'Passer en français',
+    session: 'Used in this session',
+    noneUsed: 'None yet. A skill shows here as soon as Claude loads it.',
+    total: (skills, tokens, share) =>
+      `${skills} ${skills === 1 ? 'skill' : 'skills'}, about ${tokens} tokens${share === undefined ? '' : `, ${percent(share, 'en')} of the conversation`}`,
+    when: (isWorking, ago) =>
+      ago > 0 ? `${ago} ${ago === 1 ? 'message' : 'messages'} ago` : isWorking ? 'in use now' : 'last message',
+    use1: (use, tokens, share) =>
+      [
+        use.by === 'you' ? 'You called it' : 'Claude called it',
+        `about ${tokens} tokens${share === undefined ? '' : ` (${percent(share, 'en')})`}`,
+        ...(use.files.length > 0
+          ? [`${use.files.length} of its files read`]
+          : []),
+      ].join(', '),
+    filesOf: files => `Files: ${files}`,
+    ask: 'Ask Claude what it applied',
+    question: name =>
+      `What did you apply from the ${name} skill in this session, and what did you leave out? Point to the exact places.`,
+    skipped: name => `You named ${name}, but Claude did not load it.`,
+    using: names => `Skills in use: ${names}`,
+    usedSoFar: names => `Skills used: ${names}`,
+    toAdd: 'Not installed yet',
+    toAddHint: 'Skills this plugin knows and you don’t have. Read one before you add it.',
+    notInstalled: 'not installed',
+    see: 'See it on GitHub',
+    install: 'Put the install command in chat',
+    copied: command => `Your message is still in the chat, so the command was copied instead: ${command}`,
+    offers: 'From your plugin marketplaces',
     ignore: 'ignore',
     mention: skills =>
       `The user's skills-tab extension, which helps them remember their skills, matched these by keyword: ${skills}. ` +
@@ -84,6 +141,34 @@ export const STRINGS: Record<Language, Strings> = {
     hint: 'Pas besoin de retenir les noms : décris ce que tu veux, Claude choisit le skill.',
     suggestions: isOn => `Suggestions pendant que j’écris : ${isOn ? 'oui' : 'non'}`,
     otherLanguage: 'Switch to English',
+    session: 'Utilisés dans cette session',
+    noneUsed: 'Aucun pour l’instant. Un skill s’affiche ici dès que Claude le charge.',
+    total: (skills, tokens, share) =>
+      `${skills} ${skills === 1 ? 'skill' : 'skills'}, environ ${tokens} tokens${share === undefined ? '' : `, ${percent(share, 'fr')} de la conversation`}`,
+    when: (isWorking, ago) =>
+      ago > 0 ? `il y a ${ago} ${ago === 1 ? 'message' : 'messages'}` : isWorking ? 'en cours' : 'dernier message',
+    use1: (use, tokens, share) =>
+      [
+        use.by === 'you' ? 'Appelé par toi' : 'Appelé par Claude',
+        `environ ${tokens} tokens${share === undefined ? '' : ` (${percent(share, 'fr')})`}`,
+        ...(use.files.length > 0
+          ? [`${use.files.length} ${use.files.length === 1 ? 'fichier lu' : 'fichiers lus'}`]
+          : []),
+      ].join(', '),
+    filesOf: files => `Fichiers : ${files}`,
+    ask: 'Demander à Claude ce qu’il en a fait',
+    question: name =>
+      `Qu’as-tu appliqué du skill ${name} dans cette session, et qu’as-tu laissé de côté ? Montre les endroits exacts.`,
+    skipped: name => `Tu as cité ${name}, mais Claude ne l’a pas chargé.`,
+    using: names => `Skills en cours : ${names}`,
+    usedSoFar: names => `Skills utilisés : ${names}`,
+    toAdd: 'Pas encore installés',
+    toAddHint: 'Des skills que cette extension connaît et que tu n’as pas. Lis-les avant de les ajouter.',
+    notInstalled: 'pas installé',
+    see: 'Voir sur GitHub',
+    install: 'Mettre la commande d’installation dans le chat',
+    copied: command => `Ton message est resté dans le chat, la commande a donc été copiée : ${command}`,
+    offers: 'Dans tes sources de plugins',
     ignore: 'ignorer',
     mention: skills =>
       `L'extension skills-tab de l'utilisateur, qui l'aide à retenir ses skills, a repéré par mots-clés : ${skills}. ` +

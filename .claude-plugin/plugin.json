@@ -1,7 +1,7 @@
 {
   "name": "skills-tab",
-  "version": "1.0.0",
-  "description": "See what your Claude Code skills do, grouped by need, and get the right one suggested while you type. English and French.",
+  "version": "1.1.0",
+  "description": "See which skills Claude is using and how much they weigh, get the right one suggested while you type, and find new ones. English and French.",
   "author": { "name": "mrdegenwolf", "url": "https://github.com/mrdegenwolf" },
   "homepage": "https://github.com/mrdegenwolf/skills-tab",
   "repository": "https://github.com/mrdegenwolf/skills-tab",
