@@ -82,7 +82,7 @@ The plugin starts in English. `/skills-tab fr` switches to French and `/skills-t
 
 ## What it does with your text
 
-What you type is compared with a list of keywords on your machine. It is not saved, sent anywhere, or passed to a model. To count what a skill weighs, the plugin reads the conversation where it is, on your machine too.
+What you type is compared with a list of keywords on your machine. It is not saved, sent anywhere, or passed to a model. To show what a session used when you resume it, the plugin keeps the names, sizes and file names of its skills for your last 20 sessions, on your machine too. It never keeps what you or Claude wrote.
 
 There is one exception. From a phone or the web (Remote Control), the plugin can't see your message before you send it. When a skill matches, it adds a short note to that message, asking Claude to name the skill at the end of its reply if it is useful. That happens at most once per skill and per session, and turning suggestions off stops it.
 
@@ -113,16 +113,6 @@ claude plugin test .
 - Tested in a real terminal with Claude Code 2.1.358 on macOS. The desktop app, VS Code and mobile are only covered by simulated tests.
 - The tab needs a terminal at least 110 columns wide to sit beside the chat. In a narrower one it opens above the prompt.
 - It uses Claude Code's plugin interface for hooks modules, which is in early access and may change between versions.
-
-## Support the project
-
-skills-tab is free and stays free. A star on this repository helps other people find it.
-
-If you want to go further, I also make [$WOLF, The White Wolf](https://bankr.bot/launches/0x73ac2806c40ab4741ea7a35b7328aca957755ba3), a memecoin on Base. I created it and I receive its trading fees, so trading it supports my work. It gives you nothing more in the plugin, it is not an investment, and you can lose everything you put in. Other tokens use the same name, so check the address:
-
-```
-0x73ac2806c40ab4741ea7a35b7328aca957755ba3
-```
 
 ## License
 

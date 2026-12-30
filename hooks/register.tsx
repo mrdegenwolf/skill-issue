@@ -9,7 +9,7 @@ import type { Offer } from './shop'
 import { entryNamed, missingFrom, search, skillsFrom, sourceOf, suggest } from './skills'
 import type { Skill } from './skills'
 import { count, STRINGS } from './strings'
-import { addUse, heaviestFirst, readingsIn, readsFiles, tokensOf, usesIn } from './usage'
+import { addUse, heaviestFirst, keptFrom, readingsIn, readsFiles, tokensOf } from './usage'
 import type { Reading } from './usage'
 
 const TAB = 'skills-tab'
@@ -131,13 +131,23 @@ const noteFiles = async ($: EngineInterface, text: string, output: string) => {
   for (const seen of readingsIn(text, output, await namesOf($))) await note($, seen)
 }
 
-// A conversation picked up again: its skills are found in its messages.
+const MAX_KEPT = 20
+
+// Kept for a session picked up again: names and sizes, never what was written.
+const keep = async ($: EngineInterface) => {
+  const uses = await read($, used)
+  if (uses.length === 0) return
+  const id = await $.session.id()
+  const now = { id, used: uses, message: await read($, message) }
+  const others = keptFrom(await $.store.get('sessions')).filter(k => k.id !== id)
+  await $.store.set('sessions', [...others, now].slice(-MAX_KEPT))
+}
+
 const recall = async ($: EngineInterface) => {
   if ((await read($, used)).length > 0) return
-  const messages = await $.session.messages({ as: 'api' })
-  if (!Array.isArray(messages)) return
-  const before = usesIn(messages, await namesOf($))
-  if (before.used.length === 0) return
+  const id = await $.session.id()
+  const before = keptFrom(await $.store.get('sessions')).find(k => k.id === id)
+  if (!before) return
   await update($, used, () => before.used)
   await update($, message, () => before.message)
   await showStatus($)
@@ -193,6 +203,7 @@ export const register: Register = on => {
       await update($, skipped, () => missed)
     }
     await showStatus($)
+    await keep($).catch(() => {})
     void measure($).catch(() => {})
 
     return next(e)

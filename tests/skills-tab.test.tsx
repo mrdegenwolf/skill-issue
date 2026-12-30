@@ -105,9 +105,10 @@ test('the tab is in English first; search ignores accents, and the language swit
 })
 
 // The engine beneath, for a session with turns.
-const engine = (on: On, commands: readonly object[]) => {
+const engine = (on: On, commands: readonly object[], hasStore = true) => {
   const status: (string | undefined)[] = []
-  mock.store(on)
+  if (hasStore) mock.store(on)
+  on('session.id', () => ({ value: 'one' }))
   on('command.list', () => ({ value: [...commands] }) as never)
   on('ui.status', (_, e) => {
     status.push(e.text)
@@ -168,31 +169,33 @@ test('the line above the prompt says what is in use, then what was', async ($, o
   expect(await ui()).toMatch(/Skills used: animate/)
 })
 
-test('a conversation picked up again keeps its skills', async ($, on) => {
-  engine(on, FEW)
+test('a session picked up again keeps its skills, and nothing that was written', async ($, on) => {
+  const saved = new Map<string, unknown>()
+  engine(on, FEW, false)
+  on('store.get', (_, e) => ({ value: saved.get(e.key) }) as never)
+  on('store.set', (_, e) => {
+    saved.set(e.key, e.value)
+
+    return { value: undefined } as never
+  })
   on('command.register', () => ({ value: { command: 'skills-tab' } }) as never)
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('session.messages', () => ({
-    value: [
-      { role: 'user', content: [{ type: 'text', text: '<system-reminder>x</system-reminder>' }, { type: 'text', text: 'animate this' }] },
-      { role: 'assistant', content: [{ type: 'tool_use', id: 'a', name: 'Skill', input: { skill: 'animate' } }] },
-      {
-        role: 'user',
-        content: [
-          { type: 'tool_result', tool_use_id: 'a', content: 'Launching skill: animate' },
-          { type: 'text', text: `Base directory for this skill: /me/.claude/skills/animate\n${'x'.repeat(7943)}` },
-        ],
-      },
-      { role: 'assistant', content: [{ type: 'tool_use', id: 'b', name: 'Read', input: { file_path: '/me/.claude/skills/animate/springs.md' } }] },
-      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'b', content: 'y'.repeat(4000) }] },
-      { role: 'user', content: 'thanks' },
-    ],
-  }) as never)
+  saved.set('sessions', [
+    'left by another version',
+    { id: 'one', message: 4, used: [{ name: 'animate', by: 'claude', loads: 1, characters: 12000, files: ['springs.md'], message: 3 }] },
+  ])
   await $.session.start({ cwd: '/', surface: null, isInteractive: false })
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: /Claude called it, about 3.0k tokens, 1 of its files read/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /1 message ago/ })).toBeDefined()
   await ui.unmount()
+
+  await $.turn.start({ text: 'a secret request', turnId: '1' })
+  await $.skill.prompt({ skill: 'anthropic-skills:pdf', text: 'secret text of the skill' })
+  await $.turn.complete({ text: 'a secret answer', turnId: '1', reason: 'answer' } as never)
+  const kept = JSON.stringify(saved.get('sessions'))
+  expect(kept).toMatch(/"pdf"/)
+  expect(kept).not.toMatch(/secret/)
 })
 
 test('a skill the message names and Claude leaves out is pointed at', async ($, on) => {

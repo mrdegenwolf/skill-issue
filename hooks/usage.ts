@@ -1,5 +1,4 @@
 import type { Use } from '../types'
-import { shortName } from './names'
 
 export type Reading = {
   name: string
@@ -75,73 +74,31 @@ export const readingsIn = (
   })
 }
 
-type Block = Readonly<Record<string, unknown>>
+export type Kept = { id: string; used: Use[]; message: number }
 
-const blocksOf = (content: unknown): Block[] =>
-  typeof content === 'string'
-    ? [{ type: 'text', text: content }]
-    : Array.isArray(content)
-      ? (content as Block[])
-      : []
+const isUse = (value: unknown): value is Use => {
+  const u = value as Partial<Use> | null
 
-const textOf = (value: unknown): string =>
-  typeof value === 'string'
-    ? value
-    : blocksOf(value).map(b => (typeof b.text === 'string' ? b.text : '')).join('')
-
-const FOLDER = /^Base directory for this skill: (\S+)/
-
-// The skills a conversation already used, read back from its messages when it
-// is picked up again, and how many messages the person sent.
-export const usesIn = (
-  messages: readonly { role: string; content: unknown }[],
-  names: ReadonlySet<string>,
-) => {
-  let used: Use[] = []
-  let message = 0
-  const skills: string[] = []
-  const reads = new Map<string, string>()
-  const add = (seen: Reading) => {
-    used = addUse(used, seen, Math.max(1, message))
-  }
-  for (const m of messages) {
-    const blocks = blocksOf(m.content)
-    const isReply = blocks.some(b => b.type === 'tool_result')
-    let isCounted = false
-    for (const b of blocks) {
-      const input = (b.input ?? {}) as Block
-      if (b.type === 'tool_use' && b.name === 'Skill') {
-        skills.push(shortName(String(input.skill)))
-      } else if (b.type === 'tool_use' && typeof b.id === 'string') {
-        if (b.name === 'Read') reads.set(b.id, String(input.file_path))
-        if (b.name === 'Bash' && readsFiles(String(input.command))) {
-          reads.set(b.id, String(input.command))
-        }
-      } else if (b.type === 'tool_result' && b.is_error !== true) {
-        const read = reads.get(String(b.tool_use_id))
-        if (read) readingsIn(read, textOf(b.content), names).forEach(add)
-      } else if (b.type === 'text' && m.role === 'user') {
-        const text = String(b.text)
-        if (text.startsWith('<system-reminder>')) continue
-        const folder = FOLDER.exec(text)?.[1]?.split('/').filter(Boolean).at(-1)
-        const name = folder ?? (isReply ? skills[0] : undefined)
-        if (name) {
-          const at = skills.indexOf(name)
-          if (at >= 0) skills.splice(at, 1)
-          add({
-            name,
-            by: at >= 0 ? 'claude' : 'you',
-            loads: 1,
-            characters: text.length,
-            files: [],
-          })
-        } else if (!isReply && !isCounted) {
-          message += 1
-          isCounted = true
-        }
-      }
-    }
-  }
-
-  return { used, message }
+  return (
+    typeof u === 'object' &&
+    u !== null &&
+    typeof u.name === 'string' &&
+    (u.by === 'you' || u.by === 'claude') &&
+    typeof u.loads === 'number' &&
+    typeof u.characters === 'number' &&
+    typeof u.message === 'number' &&
+    Array.isArray(u.files) &&
+    u.files.every(file => typeof file === 'string')
+  )
 }
+
+// What was kept of earlier sessions, whatever an older version wrote there.
+export const keptFrom = (value: unknown): Kept[] =>
+  (Array.isArray(value) ? (value as Partial<Kept>[]) : []).flatMap(k =>
+    typeof k?.id === 'string' &&
+    typeof k.message === 'number' &&
+    Array.isArray(k.used) &&
+    k.used.every(isUse)
+      ? [{ id: k.id, used: k.used, message: k.message }]
+      : [],
+  )

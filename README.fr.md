@@ -82,7 +82,7 @@ L'extension démarre en anglais. `/skills-tab fr` passe en français, `/skills-t
 
 ## Ce qu'il fait de ton texte
 
-Ce que tu écris est comparé à une liste de mots-clés, sur ta machine. Rien n'est enregistré, envoyé ailleurs ou transmis à un modèle. Pour mesurer le poids d'un skill, l'extension lit la conversation là où elle est, sur ta machine aussi.
+Ce que tu écris est comparé à une liste de mots-clés, sur ta machine. Rien n'est enregistré, envoyé ailleurs ou transmis à un modèle. Pour montrer ce qu'une session a utilisé quand tu la reprends, l'extension garde les noms, les tailles et les noms de fichiers de ses skills pour tes 20 dernières sessions, sur ta machine aussi. Elle ne garde jamais ce que toi ou Claude avez écrit.
 
 Il y a une exception. Depuis un téléphone ou le web (Remote Control), l'extension ne peut pas voir ton message avant l'envoi. Quand un skill correspond, elle ajoute à ce message une courte note qui demande à Claude de citer le skill en fin de réponse s'il est utile. Cela arrive au plus une fois par skill et par session, et couper les suggestions l'arrête.
 
@@ -96,16 +96,6 @@ L'onglet montre seulement les skills que tu as. Un skill qu'elle ne connaît pas
 - Testée dans un vrai terminal avec Claude Code 2.1.358 sur macOS. L'app de bureau, VS Code et le mobile ne sont couverts que par des tests simulés.
 - Il faut un terminal d'au moins 110 colonnes pour que l'onglet se place à côté du chat. En dessous, il s'ouvre au-dessus de la zone de saisie.
 - Elle utilise l'interface des extensions de Claude Code pour les « hooks modules », encore en accès anticipé, qui peut changer d'une version à l'autre.
-
-## Soutenir le projet
-
-skills-tab est gratuit et le restera. Une étoile sur ce dépôt aide d'autres personnes à le trouver.
-
-Si tu veux aller plus loin, je fais aussi [$WOLF, The White Wolf](https://bankr.bot/launches/0x73ac2806c40ab4741ea7a35b7328aca957755ba3), un memecoin sur Base. Je l'ai créé et je reçois ses frais d'échange : l'échanger soutient donc mon travail. Il ne donne rien de plus dans l'extension, ce n'est pas un placement, et tu peux perdre tout ce que tu y mets. D'autres tokens portent le même nom, alors vérifie l'adresse :
-
-```
-0x73ac2806c40ab4741ea7a35b7328aca957755ba3
-```
 
 ## Licence
 

@@ -1,5 +1,6 @@
 {
   "name": "skills-tab",
+  "description": "skills-tab: see which skills Claude is using, and find the right one.",
   "owner": { "name": "mrdegenwolf" },
   "plugins": [
     {
