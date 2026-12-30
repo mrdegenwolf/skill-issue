@@ -1,0 +1,10 @@
+{
+  "name": "skills-tab",
+  "version": "1.0.0",
+  "description": "See what your Claude Code skills do, grouped by need, and get the right one suggested while you type. English and French.",
+  "author": { "name": "mrdegenwolf", "url": "https://github.com/mrdegenwolf" },
+  "homepage": "https://github.com/mrdegenwolf/skills-tab",
+  "repository": "https://github.com/mrdegenwolf/skills-tab",
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}

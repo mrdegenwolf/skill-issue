@@ -1,0 +1,11 @@
+{
+  "name": "skills-tab",
+  "owner": { "name": "mrdegenwolf" },
+  "plugins": [
+    {
+      "name": "skills-tab",
+      "source": "./",
+      "description": "See what your Claude Code skills do, and get the right one suggested while you type."
+    }
+  ]
+}
