@@ -4,9 +4,9 @@ import { expect, mock, test } from 'claude-code/testing'
 import { CATALOGUE } from '../hooks/catalogue'
 
 const PANE = {
-  plugin: 'skills-tab',
+  plugin: 'skill-issue',
   component: 'Pane',
-  requestId: 'skills-tab',
+  requestId: 'skill-issue',
   props: {
     title: 'Skills',
     isFocused: true,
@@ -18,9 +18,9 @@ const PANE = {
 } as const
 
 const BAND = {
-  plugin: 'skills-tab',
+  plugin: 'skill-issue',
   component: 'AbovePrompt',
-  requestId: 'skills-tab',
+  requestId: 'skill-issue',
   props: {
     hasSurvey: false,
     isCollapsed: false,
@@ -39,7 +39,7 @@ const FEW = [
   { name: 'other-plugin:pdf', description: 'PDF again', source: 'plugin' },
   { name: 'brand-new', description: 'A brand new skill', source: 'user' },
   { name: 'clear', description: 'Clear', source: 'builtin' },
-  { name: 'skills-tab', description: 'this one', source: 'plugin' },
+  { name: 'skill-issue', description: 'this one', source: 'plugin' },
 ] as const
 
 const ALL = Object.keys(CATALOGUE).map(name => ({ name, description: '', source: 'user' }) as const)
@@ -81,7 +81,7 @@ test('unknown skills are listed, commands and doubles are not', async ($, on) =>
   await ui.press({ key: 'group:other' })
   expect(await ui.find({ type: 'Text', text: /A brand new skill/ })).toBeDefined()
   expect(await ui.find({ key: 'skill:clear' })).toBe(undefined)
-  expect(await ui.find({ key: 'skill:skills-tab' })).toBe(undefined)
+  expect(await ui.find({ key: 'skill:skill-issue' })).toBe(undefined)
   await ui.press({ key: 'group:documents' })
   expect(await ui.find({ key: 'skill:anthropic-skills:pdf' })).toBeDefined()
   expect(await ui.find({ key: 'skill:other-plugin:pdf' })).toBe(undefined)
@@ -178,7 +178,7 @@ test('a session picked up again keeps its skills, and nothing that was written',
 
     return { value: undefined } as never
   })
-  on('command.register', () => ({ value: { command: 'skills-tab' } }) as never)
+  on('command.register', () => ({ value: { command: 'skill-issue' } }) as never)
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   saved.set('sessions', [
     'left by another version',
@@ -203,7 +203,7 @@ test('with nowhere to draw, the command answers briefly, and in full on request'
   on('env.get', () => ({ value: undefined }))
   on('ui.open', () => ({ value: { isPlaced: false, reason: 'no-surface' } }))
   const run = async (args: string) =>
-    (await $.command.run({ command: 'skills-tab', args } as never)) as { text: string }
+    (await $.command.run({ command: 'skill-issue', args } as never)) as { text: string }
   expect((await run('')).text).toMatch(/None yet[^]*nowhere to draw/)
   expect((await run('')).text).not.toMatch(/animate:/)
   expect((await run('all')).text).toMatch(/animate: Builds an animation/)

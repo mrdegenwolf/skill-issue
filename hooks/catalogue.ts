@@ -135,6 +135,18 @@ export const CATALOGUE: Record<string, Entry> = {
       'variants',
     ],
   },
+  'logo-design': {
+    group: 'design',
+    en: { does: 'Designs a logo, from the first ideas to the final files', say: 'make a logo for my project' },
+    fr: { does: 'Dessine un logo, des premières idées aux fichiers finaux', say: 'fais un logo pour mon projet' },
+    words: [
+      '(make|design|create|draw|need|redo) (me )?(a |the |my |our )?(new )?logo',
+      '(fais|fait|faire|cree|creer|dessine|refais|genere)[a-z]* (moi )?(un |le |mon |des )?(nouveau )?logos?\\b',
+      'logo (for|pour)',
+      'wordmark',
+      'logotype',
+    ],
+  },
   'apple-design': {
     group: 'design',
     en: { does: "Applies Apple's principles: gestures, springs, depth", say: 'a fluid panel, like on iPhone' },

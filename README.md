@@ -1,30 +1,18 @@
-# skills-tab
+# skill issue
 
 **English** · [Français](README.fr.md)
 
-You installed dozens of Claude Code skills. You use the same five, because nobody remembers the names of the rest. And when you do ask for one, you can't tell whether Claude used it.
+You installed dozens of Claude Code skills. You use the same five, because nobody remembers the names of the rest, or when to use them. And when you do ask for one, you can't tell whether Claude used it.
+
+That's a skill issue.
 
 ![A wall of 77 skill names. Someone types "this page jumps while it loads": every name goes dark except fix-layout-shift. Then "merge these two PDFs" lights up pdf, and "the button doesn't work" lights up systematic-debugging.](docs/hero-en.gif)
 
-skills-tab shows which skills are at work, suggests the right one while you type, and points to the ones you're missing.
+This plugin fixes it. It suggests the right skill while you type, shows which ones Claude is really using, and points to the ones you're missing.
 
 ```
-/plugin install skills-tab --marketplace mrdegenwolf/skills-tab
+/plugin install skill-issue --marketplace mrdegenwolf/skill-issue
 ```
-
-## See what Claude is really using
-
-![Someone asks Claude to use the frontend-design skill. The line above the prompt says "Skills in use: frontend-design", and the tab shows that Claude called it, that it weighs about 2.3k tokens, or 4% of the conversation. A click on "Ask Claude what it applied" writes the question in the prompt.](docs/use-en.gif)
-
-A line above the prompt names the skills in use, in green while Claude works. Type `/skills-tab` for the details of each one:
-
-- who called it, you or Claude, and how many messages ago
-- its weight: how much text Claude read from it, and its share of the conversation
-- which of its files Claude opened
-
-If you name a skill and Claude answers without loading it, you are told, with a button to call it yourself.
-
-These are facts, not guesses, but they have a limit: a loaded skill was read, not necessarily followed. **Ask Claude what it applied** puts that question in the chat for you.
 
 ## Get the right one while you type
 
@@ -36,6 +24,20 @@ When none of your skills fits but one you don't have would, that one comes up, m
 
 It matches keywords on your machine, so it is instant and costs no tokens.
 
+## See what Claude is really using
+
+![Someone asks Claude to use the frontend-design skill. The line above the prompt says "Skills in use: frontend-design", and the tab shows that Claude called it, that it weighs about 2.3k tokens, or 4% of the conversation. A click on "Ask Claude what it applied" writes the question in the prompt.](docs/use-en.gif)
+
+A line above the prompt names the skills in use, in green while Claude works. Type `/skill-issue` for the details of each one:
+
+- who called it, you or Claude, and how many messages ago
+- its weight: how much text Claude read from it, and its share of the conversation
+- which of its files Claude opened
+
+If you name a skill and Claude answers without loading it, you are told, with a button to call it yourself.
+
+These are facts, not guesses, but they have a limit: a loaded skill was read, not necessarily followed. **Ask Claude what it applied** puts that question in the chat for you.
+
 ## Browse them all
 
 ![The tab opens beside the chat. The "Code, fix, verify" group unfolds, the systematic-debugging skill shows an example, and Put in chat writes its name in the prompt.](docs/tab-en.gif)
@@ -46,7 +48,7 @@ Search by need rather than by name: `bug`, `pdf`, `payments`. The search also co
 
 ## Skills worth meeting
 
-skills-tab explains 82 skills. If your tab looks empty, these are good places to start:
+skill issue explains 83 skills. If your tab looks empty, these are good places to start:
 
 | When you think | Try | From |
 | --- | --- | --- |
@@ -67,18 +69,18 @@ A skill tells Claude what to do on your machine, so read it before you install i
 In a terminal session of Claude Code, run the line below, answer `y` to add the marketplace, then pick a scope. The user scope covers every project.
 
 ```
-/plugin install skills-tab --marketplace mrdegenwolf/skills-tab
+/plugin install skill-issue --marketplace mrdegenwolf/skill-issue
 ```
 
 From a shell:
 
 ```
-claude plugin install skills-tab --marketplace mrdegenwolf/skills-tab
+claude plugin install skill-issue --marketplace mrdegenwolf/skill-issue
 ```
 
-In the desktop app: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `mrdegenwolf/skills-tab`, and **Add plugin**.
+In the desktop app: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `mrdegenwolf/skill-issue`, and **Add plugin**.
 
-The plugin starts in English. `/skills-tab fr` switches to French and `/skills-tab en` back. To turn suggestions off for good, click **Suggestions while I type** at the bottom of the tab.
+The plugin starts in English. `/skill-issue fr` switches to French and `/skill-issue en` back. To turn suggestions off for good, click **Suggestions while I type** at the bottom of the tab.
 
 ## What it does with your text
 
@@ -111,7 +113,7 @@ claude plugin test .
 
 - Weights are estimates, at four characters to a token. Skills loaded by a subagent count too, although its conversation is separate from yours.
 - Tested in a real terminal with Claude Code 2.1.358 on macOS. The desktop app, VS Code and mobile are only covered by simulated tests.
-- Over Remote Control (the Claude app driving another computer), the tab needs a recent Claude Code on that computer. Without it, `/skills-tab` answers in the chat with the skills used in the session.
+- Over Remote Control (the Claude app driving another computer), the tab needs a recent Claude Code on that computer. Without it, `/skill-issue` answers in the chat with the skills used in the session.
 - The tab needs a terminal at least 110 columns wide to sit beside the chat. In a narrower one it opens above the prompt.
 - It uses Claude Code's plugin interface for hooks modules, which is in early access and may change between versions.
 

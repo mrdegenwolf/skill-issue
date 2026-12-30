@@ -12,25 +12,25 @@ import { count, STRINGS } from './strings'
 import { addUse, heaviestFirst, keptFrom, readingsIn, readsFiles, tokensOf } from './usage'
 import type { Reading } from './usage'
 
-const TAB = 'skills-tab'
+const TAB = 'skill-issue'
 
-const language = atom({ plugin: 'skills-tab', key: 'language' } as const, 'en')
-const searched = atom({ plugin: 'skills-tab', key: 'search' } as const, '')
-const openGroup = atom({ plugin: 'skills-tab', key: 'openGroup' } as const, '')
-const openSkill = atom({ plugin: 'skills-tab', key: 'openSkill' } as const, '')
+const language = atom({ plugin: 'skill-issue', key: 'language' } as const, 'en')
+const searched = atom({ plugin: 'skill-issue', key: 'search' } as const, '')
+const openGroup = atom({ plugin: 'skill-issue', key: 'openGroup' } as const, '')
+const openSkill = atom({ plugin: 'skill-issue', key: 'openSkill' } as const, '')
 // The skills suggested above the chat, the ones the person ignored, and the
 // ones Claude was already asked to mention in this session.
-const suggested = atom({ plugin: 'skills-tab', key: 'suggested' } as const, [])
-const ignored = atom({ plugin: 'skills-tab', key: 'ignored' } as const, [])
-const mentioned = atom({ plugin: 'skills-tab', key: 'mentioned' } as const, [])
-const isSuggesting = atom({ plugin: 'skills-tab', key: 'isSuggesting' } as const, true)
+const suggested = atom({ plugin: 'skill-issue', key: 'suggested' } as const, [])
+const ignored = atom({ plugin: 'skill-issue', key: 'ignored' } as const, [])
+const mentioned = atom({ plugin: 'skill-issue', key: 'mentioned' } as const, [])
+const isSuggesting = atom({ plugin: 'skill-issue', key: 'isSuggesting' } as const, true)
 // What the session made of its skills, the number of the message under way, and
 // the skills the last message named that Claude did not load.
-const used = atom({ plugin: 'skills-tab', key: 'used' } as const, [])
-const message = atom({ plugin: 'skills-tab', key: 'message' } as const, 0)
-const isWorking = atom({ plugin: 'skills-tab', key: 'isWorking' } as const, false)
-const skipped = atom({ plugin: 'skills-tab', key: 'skipped' } as const, [])
-const contextTokens = atom({ plugin: 'skills-tab', key: 'contextTokens' } as const, 0)
+const used = atom({ plugin: 'skill-issue', key: 'used' } as const, [])
+const message = atom({ plugin: 'skill-issue', key: 'message' } as const, 0)
+const isWorking = atom({ plugin: 'skill-issue', key: 'isWorking' } as const, false)
+const skipped = atom({ plugin: 'skill-issue', key: 'skipped' } as const, [])
+const contextTokens = atom({ plugin: 'skill-issue', key: 'contextTokens' } as const, 0)
 
 const setLanguage = async ($: EngineInterface, to: Language) => {
   await $.store.set('language', to)
@@ -63,7 +63,7 @@ const putInstall = async ($: EngineInterface, install: string) => {
 }
 
 const openTab = ($: EngineInterface, title: string) =>
-  $.ui.open({ id: 'skills-tab', title, focus: true, columns: 56, rows: 24 })
+  $.ui.open({ id: 'skill-issue', title, focus: true, columns: 56, rows: 24 })
 
 // The person's own skills first. One they don't have only comes up when none of
 // theirs fits.
@@ -175,7 +175,7 @@ export const register: Register = on => {
           ? 'Montre les skills utilisés dans cette session, et ce que font les tiens'
           : 'See the skills used in this session, and what each of yours does',
       argumentHint: '[en|fr|all]',
-      aliases: ['mes-skills'],
+      aliases: ['skills-tab', 'mes-skills'],
       immediate: true,
     })
     await recall($).catch(() => {})
@@ -254,7 +254,7 @@ export const register: Register = on => {
     return ran
   }).catch(($, e, next) => next(e))
 
-  on('command.run', { command: 'skills-tab' }, async ($, e) => {
+  on('command.run', { command: 'skill-issue' }, async ($, e) => {
     const to = e.args.trim()
     if (to === 'en' || to === 'fr') await setLanguage($, to)
     const spokenNow = await read($, language)

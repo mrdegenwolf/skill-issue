@@ -1,30 +1,18 @@
-# skills-tab
+# skill issue
 
 [English](README.md) · **Français**
 
-Tu as installé des dizaines de skills dans Claude Code. Tu utilises toujours les cinq mêmes, parce que personne ne retient le nom des autres. Et quand tu en demandes un, tu ne sais pas si Claude s'en est servi.
+Tu as installé des dizaines de skills dans Claude Code. Tu utilises toujours les cinq mêmes, parce que personne ne retient le nom des autres, ni quand s'en servir. Et quand tu en demandes un, tu ne sais pas si Claude l'a vraiment utilisé.
+
+C'est ça, un « skill issue » : la réplique que les joueurs envoient à celui qui rate.
 
 ![Un mur de 77 noms de skills. On écrit « cette page saute pendant le chargement » : tous les noms s'éteignent sauf fix-layout-shift. Puis « fusionne ces deux PDF » allume pdf, et « le bouton marche pas » allume systematic-debugging.](docs/hero-fr.gif)
 
-skills-tab montre quels skills travaillent, propose le bon pendant que tu écris, et te signale ceux qui te manquent.
+Cette extension règle le problème. Elle propose le bon skill pendant que tu écris, montre ceux que Claude utilise vraiment, et te signale ceux qui te manquent.
 
 ```
-/plugin install skills-tab --marketplace mrdegenwolf/skills-tab
+/plugin install skill-issue --marketplace mrdegenwolf/skill-issue
 ```
-
-## Vois ce que Claude utilise vraiment
-
-![On demande à Claude d'utiliser le skill frontend-design. La ligne au-dessus du chat indique « Skills en cours : frontend-design », et l'onglet montre que Claude l'a appelé et qu'il pèse environ 2,3k tokens, soit 4 % de la conversation. Un clic sur « Demander à Claude ce qu'il en a fait » écrit la question dans le chat.](docs/use-fr.gif)
-
-Une ligne au-dessus du chat nomme les skills en cours, en vert pendant que Claude travaille. Tape `/skills-tab` (ou `/mes-skills`) pour le détail de chacun :
-
-- qui l'a appelé, toi ou Claude, et il y a combien de messages
-- son poids : la quantité de texte que Claude en a lue, et sa part dans la conversation
-- lesquels de ses fichiers Claude a ouverts
-
-Si tu cites un skill et que Claude répond sans le charger, tu es prévenu, avec un bouton pour l'appeler toi-même.
-
-Ce sont des faits, pas des suppositions, mais ils ont une limite : un skill chargé a été lu, pas forcément suivi. **Demander à Claude ce qu'il en a fait** pose la question à ta place dans le chat.
 
 ## Le bon skill pendant que tu écris
 
@@ -36,6 +24,20 @@ Quand aucun de tes skills ne convient mais qu'un autre ferait l'affaire, c'est l
 
 Tout se fait par mots-clés sur ta machine : c'est instantané et ça ne consomme pas de quota.
 
+## Vois ce que Claude utilise vraiment
+
+![On demande à Claude d'utiliser le skill frontend-design. La ligne au-dessus du chat indique « Skills en cours : frontend-design », et l'onglet montre que Claude l'a appelé et qu'il pèse environ 2,3k tokens, soit 4 % de la conversation. Un clic sur « Demander à Claude ce qu'il en a fait » écrit la question dans le chat.](docs/use-fr.gif)
+
+Une ligne au-dessus du chat nomme les skills en cours, en vert pendant que Claude travaille. Tape `/skill-issue` pour le détail de chacun :
+
+- qui l'a appelé, toi ou Claude, et il y a combien de messages
+- son poids : la quantité de texte que Claude en a lue, et sa part dans la conversation
+- lesquels de ses fichiers Claude a ouverts
+
+Si tu cites un skill et que Claude répond sans le charger, tu es prévenu, avec un bouton pour l'appeler toi-même.
+
+Ce sont des faits, pas des suppositions, mais ils ont une limite : un skill chargé a été lu, pas forcément suivi. **Demander à Claude ce qu'il en a fait** pose la question à ta place dans le chat.
+
 ## Parcours-les tous
 
 ![L'onglet s'ouvre à côté du chat. Le groupe « Coder, corriger, vérifier » se déplie, le skill systematic-debugging montre un exemple, et « Mettre dans le chat » écrit son nom.](docs/tab-fr.gif)
@@ -46,7 +48,7 @@ Cherche par besoin plutôt que par nom : `bug`, `pdf`, `tweet`. La recherche cou
 
 ## Des skills à découvrir
 
-skills-tab explique 82 skills. Si ton onglet est presque vide, commence par ceux-là :
+skill issue explique 83 skills. Si ton onglet est presque vide, commence par ceux-là :
 
 | Quand tu te dis | Essaie | De |
 | --- | --- | --- |
@@ -67,18 +69,18 @@ Un skill dit à Claude quoi faire sur ta machine : lis-le avant de l'installer.
 Dans une session de Claude Code au terminal, tape la ligne ci-dessous, réponds `y` pour ajouter la source, puis choisis la portée. La portée « user » couvre tous tes projets.
 
 ```
-/plugin install skills-tab --marketplace mrdegenwolf/skills-tab
+/plugin install skill-issue --marketplace mrdegenwolf/skill-issue
 ```
 
 Depuis un shell :
 
 ```
-claude plugin install skills-tab --marketplace mrdegenwolf/skills-tab
+claude plugin install skill-issue --marketplace mrdegenwolf/skill-issue
 ```
 
-Dans l'app de bureau : clique sur **+** à côté du chat, puis **Plugins**, **Add marketplace** avec `mrdegenwolf/skills-tab`, et **Add plugin**.
+Dans l'app de bureau : clique sur **+** à côté du chat, puis **Plugins**, **Add marketplace** avec `mrdegenwolf/skill-issue`, et **Add plugin**.
 
-L'extension démarre en anglais. `/skills-tab fr` passe en français, `/skills-tab en` revient à l'anglais. Pour couper les suggestions pour de bon, clique sur **Suggestions pendant que j'écris** en bas de l'onglet.
+L'extension démarre en anglais. `/skill-issue fr` passe en français, `/skill-issue en` revient à l'anglais. Pour couper les suggestions pour de bon, clique sur **Suggestions pendant que j'écris** en bas de l'onglet.
 
 ## Ce qu'il fait de ton texte
 
@@ -94,7 +96,7 @@ L'onglet montre seulement les skills que tu as. Un skill qu'elle ne connaît pas
 
 - Les poids sont des estimations, à quatre caractères par token. Les skills chargés par un sous-agent comptent aussi, même si sa conversation est séparée de la tienne.
 - Testée dans un vrai terminal avec Claude Code 2.1.358 sur macOS. L'app de bureau, VS Code et le mobile ne sont couverts que par des tests simulés.
-- À travers Remote Control (l'app Claude qui pilote un autre ordinateur), l'onglet demande un Claude Code récent sur cet ordinateur. Sinon, `/skills-tab` répond dans le chat avec les skills utilisés dans la session.
+- À travers Remote Control (l'app Claude qui pilote un autre ordinateur), l'onglet demande un Claude Code récent sur cet ordinateur. Sinon, `/skill-issue` répond dans le chat avec les skills utilisés dans la session.
 - Il faut un terminal d'au moins 110 colonnes pour que l'onglet se place à côté du chat. En dessous, il s'ouvre au-dessus de la zone de saisie.
 - Elle utilise l'interface des extensions de Claude Code pour les « hooks modules », encore en accès anticipé, qui peut changer d'une version à l'autre.
 

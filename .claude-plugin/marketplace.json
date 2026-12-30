@@ -1,10 +1,10 @@
 {
-  "name": "skills-tab",
-  "description": "skills-tab: see which skills Claude is using, and find the right one.",
+  "name": "skill-issue",
+  "description": "skill issue: see which skills Claude is using, and find the right one.",
   "owner": { "name": "mrdegenwolf" },
   "plugins": [
     {
-      "name": "skills-tab",
+      "name": "skill-issue",
       "source": "./",
       "description": "See which skills Claude is using, get the right one suggested while you type, and find new ones."
     }

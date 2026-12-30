@@ -19,7 +19,7 @@ export type Use = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'skills-tab': {
+    'skill-issue': {
       language: Language
       search: string
       openGroup: string

@@ -54,10 +54,10 @@ export const count = (tokens: number, language: Language) =>
 
 export const STRINGS: Record<Language, Strings> = {
   en: {
-    title: 'Skills',
-    opened: 'Skills tab opened.',
+    title: 'skill issue',
+    opened: 'Tab opened.',
     noPlace:
-      'This session has nowhere to draw the tab, so here is the short version. From the Claude app, the computer that runs the session needs a recent Claude Code: update it, then restart its Remote Control. Type /skills-tab all for the whole list.',
+      'This session has nowhere to draw the tab, so here is the short version. From the Claude app, the computer that runs the session needs a recent Claude Code: update it, then restart its Remote Control. Type /skill-issue all for the whole list.',
     groups: {
       design: 'Design an interface',
       critique: 'Critique an interface',
@@ -113,14 +113,14 @@ export const STRINGS: Record<Language, Strings> = {
     offers: 'From your plugin marketplaces',
     ignore: 'ignore',
     mention: skills =>
-      `The user's skills-tab extension, which helps them remember their skills, matched these by keyword: ${skills}. ` +
+      `The user's skill issue extension, which helps them remember their skills, matched these by keyword: ${skills}. ` +
       'If one of them is truly useful for this request, end your reply with a single line: “Useful skill: /name, what it does”. Otherwise do not mention them.',
   },
   fr: {
-    title: 'Mes skills',
-    opened: 'Onglet « Mes skills » ouvert.',
+    title: 'skill issue',
+    opened: 'Onglet ouvert.',
     noPlace:
-      'Cette session n’a pas d’endroit où dessiner l’onglet, voici donc la version courte. Depuis l’app Claude, l’ordinateur qui fait tourner la session doit avoir un Claude Code récent : mets-le à jour, puis redémarre son Remote Control. Tape /skills-tab all pour la liste complète.',
+      'Cette session n’a pas d’endroit où dessiner l’onglet, voici donc la version courte. Depuis l’app Claude, l’ordinateur qui fait tourner la session doit avoir un Claude Code récent : mets-le à jour, puis redémarre son Remote Control. Tape /skill-issue all pour la liste complète.',
     groups: {
       design: 'Dessiner une interface',
       critique: 'Critiquer une interface',
@@ -176,7 +176,7 @@ export const STRINGS: Record<Language, Strings> = {
     offers: 'Dans tes sources de plugins',
     ignore: 'ignorer',
     mention: skills =>
-      `L'extension skills-tab de l'utilisateur, qui l'aide à retenir ses skills, a repéré par mots-clés : ${skills}. ` +
+      `L'extension skill issue de l'utilisateur, qui l'aide à retenir ses skills, a repéré par mots-clés : ${skills}. ` +
       "Si l'un d'eux est vraiment utile à cette demande, termine ta réponse par une seule ligne en français : « Skill utile : /nom, ce qu'il fait ». Sinon, n'en parle pas.",
   },
 }
