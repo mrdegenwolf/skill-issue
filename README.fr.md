@@ -94,6 +94,7 @@ L'onglet montre seulement les skills que tu as. Un skill qu'elle ne connaît pas
 
 - Les poids sont des estimations, à quatre caractères par token. Les skills chargés par un sous-agent comptent aussi, même si sa conversation est séparée de la tienne.
 - Testée dans un vrai terminal avec Claude Code 2.1.358 sur macOS. L'app de bureau, VS Code et le mobile ne sont couverts que par des tests simulés.
+- À travers Remote Control (l'app Claude qui pilote un autre ordinateur), l'onglet demande un Claude Code récent sur cet ordinateur. Sinon, `/skills-tab` répond dans le chat avec les skills utilisés dans la session.
 - Il faut un terminal d'au moins 110 colonnes pour que l'onglet se place à côté du chat. En dessous, il s'ouvre au-dessus de la zone de saisie.
 - Elle utilise l'interface des extensions de Claude Code pour les « hooks modules », encore en accès anticipé, qui peut changer d'une version à l'autre.
 

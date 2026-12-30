@@ -198,6 +198,17 @@ test('a session picked up again keeps its skills, and nothing that was written',
   expect(kept).not.toMatch(/secret/)
 })
 
+test('with nowhere to draw, the command answers briefly, and in full on request', async ($, on) => {
+  engine(on, FEW)
+  on('env.get', () => ({ value: undefined }))
+  on('ui.open', () => ({ value: { isPlaced: false, reason: 'no-surface' } }))
+  const run = async (args: string) =>
+    (await $.command.run({ command: 'skills-tab', args } as never)) as { text: string }
+  expect((await run('')).text).toMatch(/None yet[^]*nowhere to draw/)
+  expect((await run('')).text).not.toMatch(/animate:/)
+  expect((await run('all')).text).toMatch(/animate: Builds an animation/)
+})
+
 test('a skill the message names and Claude leaves out is pointed at', async ($, on) => {
   const all = [...FEW, { name: 'frontend-design:frontend-design', description: '', source: 'plugin' }]
   engine(on, all)

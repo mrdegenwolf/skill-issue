@@ -4,6 +4,7 @@ import type { Group } from './catalogue'
 type Strings = {
   title: string
   opened: string
+  noPlace: string
   groups: Record<Group, string>
   search: string
   searchExample: string
@@ -55,6 +56,8 @@ export const STRINGS: Record<Language, Strings> = {
   en: {
     title: 'Skills',
     opened: 'Skills tab opened.',
+    noPlace:
+      'This session has nowhere to draw the tab, so here is the short version. From the Claude app, the computer that runs the session needs a recent Claude Code: update it, then restart its Remote Control. Type /skills-tab all for the whole list.',
     groups: {
       design: 'Design an interface',
       critique: 'Critique an interface',
@@ -116,6 +119,8 @@ export const STRINGS: Record<Language, Strings> = {
   fr: {
     title: 'Mes skills',
     opened: 'Onglet « Mes skills » ouvert.',
+    noPlace:
+      'Cette session n’a pas d’endroit où dessiner l’onglet, voici donc la version courte. Depuis l’app Claude, l’ordinateur qui fait tourner la session doit avoir un Claude Code récent : mets-le à jour, puis redémarre son Remote Control. Tape /skills-tab all pour la liste complète.',
     groups: {
       design: 'Dessiner une interface',
       critique: 'Critiquer une interface',

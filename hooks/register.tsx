@@ -174,7 +174,7 @@ export const register: Register = on => {
         spoken === 'fr'
           ? 'Montre les skills utilisés dans cette session, et ce que font les tiens'
           : 'See the skills used in this session, and what each of yours does',
-      argumentHint: '[en|fr]',
+      argumentHint: '[en|fr|all]',
       aliases: ['mes-skills'],
       immediate: true,
     })
@@ -265,7 +265,8 @@ export const register: Register = on => {
     const { isPlaced } = await openTab($, t.title)
     if (isPlaced) return { text: t.opened }
 
-    // Nowhere to draw a tab: the list goes in the conversation instead.
+    // Nowhere to draw a tab: the session's skills go in the conversation. The
+    // tab stays open, and shows if the app attaches a place for it later.
     const skills = await readSkills($)
     const uses = heaviestFirst(await read($, used))
     const session = [
@@ -273,6 +274,7 @@ export const register: Register = on => {
       ...(uses.length === 0 ? [`  ${t.noneUsed}`] : []),
       ...uses.map(u => `  ${u.name}: ${t.use1(u, count(tokensOf(u.characters), spokenNow), undefined)}`),
     ].join('\n')
+    if (to !== 'all') return { text: `${session}\n\n${t.noPlace}` }
     const lists = GROUPS.flatMap(group => {
       const rows = skills.filter(s => s.group === group).map(s => `  /${s.name}: ${s.does}`)
 

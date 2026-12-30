@@ -111,6 +111,7 @@ claude plugin test .
 
 - Weights are estimates, at four characters to a token. Skills loaded by a subagent count too, although its conversation is separate from yours.
 - Tested in a real terminal with Claude Code 2.1.358 on macOS. The desktop app, VS Code and mobile are only covered by simulated tests.
+- Over Remote Control (the Claude app driving another computer), the tab needs a recent Claude Code on that computer. Without it, `/skills-tab` answers in the chat with the skills used in the session.
 - The tab needs a terminal at least 110 columns wide to sit beside the chat. In a narrower one it opens above the prompt.
 - It uses Claude Code's plugin interface for hooks modules, which is in early access and may change between versions.
 
