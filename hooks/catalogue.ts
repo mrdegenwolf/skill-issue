@@ -150,8 +150,8 @@ export const CATALOGUE: Record<string, Entry> = {
   },
   'emil-design-eng': {
     group: 'design',
-    en: { does: 'Refines the details: hover, press, menus, tooltips', say: 'polish this button and its menu' },
-    fr: { does: 'Soigne les détails : survol, clic, menus, infobulles', say: 'peaufine ce bouton et son menu' },
+    en: { does: 'Builds animations and refines the details: hover, press, menus', say: 'polish this button and its menu' },
+    fr: { does: 'Crée des animations et soigne les détails : survol, clic, menus', say: 'peaufine ce bouton et son menu' },
     source: 'emil',
     words: [
       'peaufine',
@@ -329,8 +329,8 @@ export const CATALOGUE: Record<string, Entry> = {
   },
   'improve-animations': {
     group: 'animate',
-    en: { does: "Audits a whole project's motion and writes a plan, changes nothing", say: 'audit the animations on the site' },
-    fr: { does: 'Passe un projet en revue et écrit un plan, sans rien modifier', say: 'fais un audit des animations du site' },
+    en: { does: 'Reviews, audits and fixes the animations you already have', say: 'audit the animations on the site' },
+    fr: { does: 'Relit, audite et corrige les animations déjà en place', say: 'fais un audit des animations du site' },
     source: 'emil',
     words: [
       '(ameliore|audit)[a-z]* (les |des |mes |ces )?animations',
