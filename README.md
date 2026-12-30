@@ -114,6 +114,16 @@ claude plugin test .
 - The tab needs a terminal at least 110 columns wide to sit beside the chat. In a narrower one it opens above the prompt.
 - It uses Claude Code's plugin interface for hooks modules, which is in early access and may change between versions.
 
+## Support the project
+
+skills-tab is free and stays free. A star on this repository helps other people find it.
+
+If you want to go further, I also make [$WOLF, The White Wolf](https://bankr.bot/launches/0x73ac2806c40ab4741ea7a35b7328aca957755ba3), a memecoin on Base. I created it and I receive its trading fees, so trading it supports my work. It gives you nothing more in the plugin, it is not an investment, and you can lose everything you put in. Other tokens use the same name, so check the address:
+
+```
+0x73ac2806c40ab4741ea7a35b7328aca957755ba3
+```
+
 ## License
 
 [MIT](LICENSE)

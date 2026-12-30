@@ -97,6 +97,16 @@ L'onglet montre seulement les skills que tu as. Un skill qu'elle ne connaît pas
 - Il faut un terminal d'au moins 110 colonnes pour que l'onglet se place à côté du chat. En dessous, il s'ouvre au-dessus de la zone de saisie.
 - Elle utilise l'interface des extensions de Claude Code pour les « hooks modules », encore en accès anticipé, qui peut changer d'une version à l'autre.
 
+## Soutenir le projet
+
+skills-tab est gratuit et le restera. Une étoile sur ce dépôt aide d'autres personnes à le trouver.
+
+Si tu veux aller plus loin, je fais aussi [$WOLF, The White Wolf](https://bankr.bot/launches/0x73ac2806c40ab4741ea7a35b7328aca957755ba3), un memecoin sur Base. Je l'ai créé et je reçois ses frais d'échange : l'échanger soutient donc mon travail. Il ne donne rien de plus dans l'extension, ce n'est pas un placement, et tu peux perdre tout ce que tu y mets. D'autres tokens portent le même nom, alors vérifie l'adresse :
+
+```
+0x73ac2806c40ab4741ea7a35b7328aca957755ba3
+```
+
 ## Licence
 
 [MIT](LICENSE)
