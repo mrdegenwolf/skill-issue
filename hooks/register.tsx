@@ -9,7 +9,15 @@ import type { Offer } from './shop'
 import { entryNamed, missingFrom, search, skillsFrom, sourceOf, suggest } from './skills'
 import type { Skill } from './skills'
 import { count, STRINGS } from './strings'
-import { addUse, heaviestFirst, keptFrom, readingsIn, readsFiles, tokensOf } from './usage'
+import {
+  addUse,
+  heaviestFirst,
+  keptFrom,
+  namesSkillFile,
+  readingsIn,
+  readsFiles,
+  tokensOf,
+} from './usage'
 import type { Reading } from './usage'
 
 const TAB = 'skill-issue'
@@ -233,22 +241,24 @@ export const register: Register = on => {
 
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
     const ran = await next(e)
-    if (ran.deny === undefined && !ran.isError && e.file_path.includes('skills/')) {
+    if (ran.deny === undefined && !ran.isError && namesSkillFile(e.file_path)) {
       await noteFiles($, e.file_path, ran.text ?? '')
     }
 
     return ran
   }).catch(($, e, next) => next(e))
 
-  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
+  // The shell is Bash, or PowerShell on Windows.
+  on('tool.call', { tool: /^(Bash|PowerShell)$/ }, async ($, e, next) => {
     const ran = await next(e)
+    const command = 'command' in e && typeof e.command === 'string' ? e.command : ''
     if (
       ran.deny === undefined &&
       !ran.isError &&
-      e.command.includes('skills/') &&
-      readsFiles(e.command)
+      namesSkillFile(command) &&
+      readsFiles(command)
     ) {
-      await noteFiles($, e.command, ran.text ?? '')
+      await noteFiles($, command, ran.text ?? '')
     }
 
     return ran

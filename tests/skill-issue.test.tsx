@@ -152,6 +152,22 @@ test('the tab shows what was used, by whom, how much and when', async ($, on) =>
   await ui.unmount()
 })
 
+test('files are recognised on Windows too', async ($, on) => {
+  engine(on, FEW)
+  await $.turn.start({ text: 'animate the menu', turnId: '1' })
+  await $.skill.prompt({ skill: 'animate', text: 'x'.repeat(4000) })
+  const folder = 'C:\\Users\\Jo Doe\\.claude\\skills\\animate'
+  await $.tool.call({ tool: 'Read', file_path: `${folder}\\springs.md` })
+  await $.tool.call({ tool: 'PowerShell', command: `Get-Content "${folder}\\guides\\exits.md"` } as never)
+  await $.tool.call({ tool: 'PowerShell', command: `Remove-Item "${folder}\\old.md"` } as never)
+  await $.tool.call({ tool: 'Bash', command: 'cat ~/.claude/skills/animate/curves.md' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /3 of its files read/ })).toBeDefined()
+  await ui.press({ key: 'used:animate' })
+  expect(await ui.find({ type: 'Text', text: /springs\.md, guides\/exits\.md, curves\.md/ })).toBeDefined()
+  await ui.unmount()
+})
+
 test('the line above the prompt says what is in use, then what was', async ($, on) => {
   engine(on, FEW)
   const ui = async () => {
@@ -263,8 +279,12 @@ test('a skill to install comes up only when none of yours fits', async ($, on) =
 
 test('search also looks in the marketplaces on this machine', async ($, on) => {
   engine(on, FEW)
-  on('env.get', () => ({ value: '/cfg' }))
-  on('fs.read', (_, e) => ({
+  // As on Windows, where HOME is often unset.
+  on('env.get', (_, e) => ({
+    value: e.name === 'USERPROFILE' ? 'C:\\Users\\Jo Doe' : undefined,
+  }))
+  const paths: string[] = []
+  on('fs.read', (_, e) => (paths.push(e.path), {
     value: e.path.endsWith('known_marketplaces.json')
       ? JSON.stringify({ official: { installLocation: '/m' } })
       : JSON.stringify({ plugins: [{ name: 'stripe', description: 'Payments with Stripe', homepage: 'https://stripe.com' }] }),
@@ -280,6 +300,7 @@ test('search also looks in the marketplaces on this machine', async ($, on) => {
   await ui.input({ key: 'search', text: 'payments' })
   await ui.press({ key: 'offer:stripe@official' })
   expect(filled).toEqual(['/plugin install stripe@official'])
+  expect(paths[0]).toMatch(/C:.Users.Jo Doe\/\.claude\/plugins/)
   await ui.unmount()
 })
 

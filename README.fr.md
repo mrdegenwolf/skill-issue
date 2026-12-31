@@ -88,6 +88,10 @@ Ce que tu écris est comparé à une liste de mots-clés, sur ta machine. Rien n
 
 Il y a une exception. Depuis un téléphone ou le web (Remote Control), l'extension ne peut pas voir ton message avant l'envoi. Quand un skill correspond, elle ajoute à ce message une courte note qui demande à Claude de citer le skill en fin de réponse s'il est utile. Cela arrive au plus une fois par skill et par session, et couper les suggestions l'arrête.
 
+## Pourquoi Claude Code te prévient à l'installation
+
+Claude Code dit que cette extension peut approuver ou modifier ce que fait Claude, parce qu'elle écoute les outils qu'il lance. Elle le fait pour voir quels skills sont chargés et lesquels de leurs fichiers sont lus. Elle n'approuve, ne bloque et ne modifie aucune de ces actions, et ne fait aucune requête sur internet. Son seul changement à un message est la note décrite plus haut. Le code est court : [`hooks/register.tsx`](hooks/register.tsx) contient tout ce qu'elle écoute.
+
 ## Ajouter un skill
 
 L'onglet montre seulement les skills que tu as. Un skill qu'elle ne connaît pas s'affiche dans **Autres** avec sa propre description, et n'est pas proposé. Pour l'ajouter, écris sa fiche dans [`hooks/catalogue.ts`](hooks/catalogue.ts) et ouvre une pull request. Le [README anglais](README.md#add-a-skill) montre le format et les commandes de vérification.
@@ -95,7 +99,7 @@ L'onglet montre seulement les skills que tu as. Un skill qu'elle ne connaît pas
 ## Bon à savoir
 
 - Les poids sont des estimations, à quatre caractères par token. Les skills chargés par un sous-agent comptent aussi, même si sa conversation est séparée de la tienne.
-- Testée dans un vrai terminal avec Claude Code 2.1.358 sur macOS. L'app de bureau, VS Code et le mobile ne sont couverts que par des tests simulés.
+- Testée dans un vrai terminal avec Claude Code 2.1.358 sur macOS. Les chemins Windows, l'app de bureau, VS Code et le mobile ne sont couverts que par des tests simulés.
 - À travers Remote Control (l'app Claude qui pilote un autre ordinateur), l'onglet demande un Claude Code récent sur cet ordinateur. Sinon, `/skill-issue` répond dans le chat avec les skills utilisés dans la session.
 - Il faut un terminal d'au moins 110 colonnes pour que l'onglet se place à côté du chat. En dessous, il s'ouvre au-dessus de la zone de saisie.
 - Elle utilise l'interface des extensions de Claude Code pour les « hooks modules », encore en accès anticipé, qui peut changer d'une version à l'autre.

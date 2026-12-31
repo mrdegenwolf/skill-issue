@@ -33,12 +33,13 @@ export const heaviestFirst = (used: readonly Use[]) =>
 const PATH = /[^\s"'`;|&<>()]*skills\/[^\s"'`;|&<>()]+/g
 
 // The skill files a path or a shell command names, as [skill, file in its
-// folder]. "skills/pdf/reference.md" is the file "reference.md" of "pdf".
+// folder]. "skills/pdf/reference.md" is the file "reference.md" of "pdf", and
+// so is "skills\pdf\reference.md" on Windows.
 export const skillFilesIn = (
   text: string,
   names: ReadonlySet<string>,
 ): (readonly [string, string])[] =>
-  (text.match(PATH) ?? []).flatMap(path => {
+  (text.replace(/\\+/g, '/').match(PATH) ?? []).flatMap(path => {
     const parts = path.split('/')
     const root = parts.findIndex(part => part.endsWith('skills'))
     const at = parts.findIndex((part, i) => i > root && names.has(part))
@@ -49,7 +50,12 @@ export const skillFilesIn = (
 
 // Commands that only move, list or commit a file make no use of the skill.
 export const readsFiles = (command: string) =>
-  /(?:^|[\s;|&(])(?:cat|sed|head|tail|less|bat|python3?|node|bash|sh|npx|uv|deno|bun)\s/.test(command)
+  /(?:^|[\s;|&(])(?:cat|sed|head|tail|less|bat|type|gc|get-content|python3?|py|node|bash|sh|pwsh|npx|uv|deno|bun)(?:\.exe)?\s/i.test(
+    command,
+  )
+
+// Whether a path or a command may name a file of a skill, on any system.
+export const namesSkillFile = (text: string) => /skills[\\/]/.test(text)
 
 // What reading or running these files makes of the skills they belong to.
 export const readingsIn = (

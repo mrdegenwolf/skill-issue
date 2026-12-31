@@ -23,7 +23,9 @@ let offers: Offer[] | undefined
 // Read from the copies Claude Code keeps on this machine: no request is made.
 export async function loadOffers($: EngineInterface): Promise<readonly Offer[]> {
   if (offers) return offers
-  const home = (await $.env.get('CLAUDE_CONFIG_DIR')) || `${await $.env.get('HOME')}/.claude`
+  // Windows sets USERPROFILE, and HOME only sometimes.
+  const user = (await $.env.get('HOME')) || (await $.env.get('USERPROFILE'))
+  const home = (await $.env.get('CLAUDE_CONFIG_DIR')) || `${user}/.claude`
   const known = await parse($, `${home}/plugins/known_marketplaces.json`)
   const found: Offer[] = []
   for (const [marketplace, entry] of Object.entries(isRecord(known) ? known : {})) {
