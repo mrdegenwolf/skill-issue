@@ -30,6 +30,13 @@ import type { Reading } from './usage'
 
 const TAB = 'skill-issue'
 
+// The app's panel, in character cells: from this width the groups stand beside
+// the list, and a skill's name and what it does share a line.
+const WIDE = 100
+const NAV = 27
+const NAME = 29
+const HOVER = 'rgba(128, 128, 128, 0.16)'
+
 const language = atom({ plugin: 'skill-issue', key: 'language' } as const, 'en')
 const searched = atom({ plugin: 'skill-issue', key: 'search' } as const, '')
 const openGroup = atom({ plugin: 'skill-issue', key: 'openGroup' } as const, '')
@@ -48,7 +55,7 @@ const isWorking = atom({ plugin: 'skill-issue', key: 'isWorking' } as const, fal
 const skipped = atom({ plugin: 'skill-issue', key: 'skipped' } as const, [])
 // The skills the last message named that are not installed.
 const wanted = atom({ plugin: 'skill-issue', key: 'wanted' } as const, [])
-const view = atom({ plugin: 'skill-issue', key: 'view' } as const, 'session')
+const view = atom({ plugin: 'skill-issue', key: 'view' } as const, 'find')
 const contextTokens = atom({ plugin: 'skill-issue', key: 'contextTokens' } as const, 0)
 
 const setLanguage = async ($: EngineInterface, to: Language) => {
@@ -406,7 +413,7 @@ export const register: Register = on => {
                 await update($, suggested, () => [])
                 if (s.isInstalled) return putInChat($, s.name)
                 await update($, openGroup, () => 'missing')
-                await update($, view, () => 'add')
+                await update($, view, () => 'find')
                 await update($, openSkill, () => s.name)
                 await openTab($, t.title)
               }}
@@ -490,175 +497,330 @@ export const register: Register = on => {
     )
   })
 
-  // The app's panel: three views, cards and real buttons. The terminal, which
-  // has one text size and little room, keeps the folded list below.
+  // The app's panel, made to be searched: groups on the left, one line a skill
+  // on the right, and the action only where the pointer or a click is. The
+  // terminal, with one text size and little room, keeps the folded list below.
   on('ui.render', { component: 'Pane', requestId: TAB }, async ($, e, next) => {
     if (e.surface === 'terminal' || e.props.placement === 'widget') return next(e)
-    const { Box, Text, Button, Input, Link, Svg } = $.ui.resolve(e)
+    const { Box, Text, Button, Input, Link, Select, Svg } = $.ui.resolve(e)
     const spoken = await read($, language)
     const t = STRINGS[spoken]
-    const shown = await read($, view)
+    const isSession = (await read($, view)) === 'session'
     const typed = (await read($, searched)).trim()
+    const group = await read($, openGroup)
+    const open = await read($, openSkill)
+    const uses = heaviestFirst(await read($, used))
+    const absent = await read($, wanted)
+    const missed = await read($, skipped)
     const skills = await readSkills($)
     const missing = missingFrom(skills, spoken)
+    const isWide = e.props.bodyColumns >= WIDE
 
-    const tab = (to: 'session' | 'mine' | 'add', label: string) => (
+    const tab = (to: 'find' | 'session', label: string) => (
       <Button
         key={`view:${to}`}
-        variant={shown === to ? 'primary' : 'secondary'}
+        variant={(to === 'session') === isSession ? 'primary' : 'secondary'}
         label={label}
-        onPress={async () => {
-          await update($, searched, () => '')
-          await update($, view, () => to)
-        }}
+        onPress={() => update($, view, () => to)}
       />
     )
 
-    const field = (
-      <Input
-        key={`search:${shown}`}
-        placeholder={t.searchExample}
-        submitLabel={t.searchSubmit}
-        onInput={text => void update($, searched, () => text)}
-        onSubmit={text => void update($, searched, () => text)}
+    const act = (s: Skill, key: string, isMain: boolean) => (
+      <Button
+        key={`${key}:${s.name}`}
+        variant={isMain ? 'primary' : 'secondary'}
+        label={s.isInstalled ? (isMain ? t.use : t.useShort) : isMain ? t.installIt : t.installShort}
+        onPress={press =>
+          s.isInstalled
+            ? putInChat($, s.name)
+            : putInstall($, sourceOf(s)?.install ?? s.name, press.surface)
+        }
       />
     )
 
-    const row = (
-      name: string,
-      does: string,
-      act: { key: string; label: string; onPress: (press: { surface: RenderSurface }) => Promise<unknown> },
-      link?: { href: string; label: string },
-      isManual = false,
-    ) => (
-      <Box justifyContent="space-between" alignItems="center" columnGap="md">
-        <Box flexDirection="column" flexShrink={1}>
-          <Text weight="semibold">{name}</Text>
-          <Text dimColor maxLines={2}>
-            {does}
-          </Text>
-          {isManual && (
-            <Text size="footnote" dimColor>
-              {t.manual}
-            </Text>
-          )}
-          {link && <Link href={link.href} label={link.label} />}
-        </Box>
-        <Box flexShrink={0}>
-          <Button key={act.key} label={act.label} onPress={act.onPress} />
-        </Box>
-      </Box>
-    )
-
-    const mineRow = (s: Skill) =>
-      row(
-        shortName(s.name),
-        s.does,
-        { key: `use:${s.name}`, label: t.useShort, onPress: () => putInChat($, s.name) },
-        undefined,
-        s.isManual,
-      )
-
-    const addRow = (s: Skill) => {
+    const line = (s: Skill) => {
+      const name = shortName(s.name)
       const source = sourceOf(s)
+      const toggle = () => update($, openSkill, n => (n === s.name ? '' : s.name))
+      if (s.name === open) {
+        return (
+          <Box
+            flexDirection="column"
+            rowGap="xs"
+            paddingX="md"
+            paddingY="sm"
+            borderStyle="round"
+            borderColor="subtle"
+          >
+            <Box justifyContent="space-between" alignItems="center" columnGap="md">
+              <Button key={`skill:${s.name}`} plain label={name} onPress={toggle}>
+                <Text size="heading" weight="semibold">
+                  {name}
+                </Text>
+              </Button>
+              <Text dimColor>{t.groups[s.group]}</Text>
+            </Box>
+            <Text>{s.does}</Text>
+            {s.say !== '' && <Text dimColor>{t.example(s.say)}</Text>}
+            {s.isManual && <Text dimColor>{t.manual}</Text>}
+            {!s.isInstalled && source && (
+              <Link href={`https://github.com/${source.repo}`} label={source.repo} />
+            )}
+            <Box paddingTop="xs">{act(s, 'act', true)}</Box>
+          </Box>
+        )
+      }
 
-      return row(
-        s.name,
-        s.does,
-        {
-          key: `add:${s.name}`,
-          label: t.installShort,
-          onPress: press => putInstall($, source?.install ?? s.name, press.surface),
-        },
-        source && { href: `https://github.com/${source.repo}`, label: source.repo },
+      return (
+        <Box
+          key={`row:${s.name}`}
+          position="relative"
+          flexDirection={isWide ? 'row' : 'column'}
+          alignItems={isWide ? 'center' : 'flex-start'}
+          columnGap="md"
+          paddingX="xs"
+          hover={{ backgroundColor: HOVER }}
+        >
+          <Box width={isWide ? NAME : '100%'} flexShrink={0}>
+            <Button key={`skill:${s.name}`} plain label={name} onPress={toggle}>
+              <Text weight="semibold" wrap="end">
+                {name}
+              </Text>
+            </Button>
+          </Box>
+          <Box flexGrow={1} flexShrink={1} paddingLeft={isWide ? 0 : 1}>
+            <Text dimColor wrap="end">
+              {s.does}
+            </Text>
+          </Box>
+          <Box position="absolute" right={0} top={0} display="none" hover={{ display: 'flex' }}>
+            {act(s, 'quick', false)}
+          </Box>
+        </Box>
       )
     }
 
-    const section = (title: string, rows: ReturnType<typeof row>[]) => (
-      <Box flexDirection="column" rowGap="md">
-        <Text size="heading" weight="semibold">
-          {title}
-        </Text>
+    const section = (title: string, rows: ReturnType<typeof line>[]) => (
+      <Box flexDirection="column" rowGap="xs">
+        <Box paddingLeft={1}>
+          <Text size="footnote" dimColor>
+            {title}
+          </Text>
+        </Box>
         {rows}
       </Box>
     )
 
-    const grouped = (all: readonly Skill[], draw: (s: Skill) => ReturnType<typeof row>) =>
+    const grouped = (all: readonly Skill[]) =>
       GROUPS.flatMap(g => {
         const its = all.filter(s => s.group === g)
 
-        return its.length === 0 ? [] : [section(t.groups[g], its.map(draw))]
+        return its.length === 0 ? [] : [section(t.groups[g], its.map(line))]
       })
 
-    const inSession = async () => {
-      const uses = heaviestFirst(await read($, used))
+    const places = [
+      { to: '', label: t.all, size: skills.length },
+      ...GROUPS.flatMap(g => {
+        const size = skills.filter(s => s.group === g).length
+
+        return size === 0 ? [] : [{ to: g as string, label: t.groups[g], size }]
+      }),
+      ...(missing.length > 0 ? [{ to: 'missing', label: t.toAdd, size: missing.length }] : []),
+    ]
+    const place = places.some(p => p.to === group) ? group : ''
+
+    const go = (to: string) => update($, openGroup, () => to)
+
+    const sideNav = (
+      <Box flexDirection="column" width={NAV} flexShrink={0} rowGap="xs">
+        {places.map(p => (
+          <Box
+            key={`place:${p.to}`}
+            justifyContent="space-between"
+            columnGap="sm"
+            paddingX="xs"
+            marginTop={p.to === 'missing' ? 'sm' : 0}
+            {...(p.to === place && typed === '' ? { backgroundColor: HOVER } : {})}
+            hover={{ backgroundColor: HOVER }}
+          >
+            <Button key={`group:${p.to}`} plain label={p.label} onPress={() => go(p.to)}>
+              <Text
+                weight={p.to === place && typed === '' ? 'semibold' : 'regular'}
+                dimColor={p.to !== place || typed !== ''}
+              >
+                {p.label}
+              </Text>
+            </Button>
+            <Text dimColor tabular>
+              {String(p.size)}
+            </Text>
+          </Box>
+        ))}
+      </Box>
+    )
+
+    const picker = (
+      <Select
+        key="place"
+        value={place === '' ? 'all' : place}
+        options={places.map(p => ({ value: p.to === '' ? 'all' : p.to, label: `${p.label} ${p.size}` }))}
+        onSelect={to => void go(to === 'all' ? '' : to)}
+      />
+    )
+
+    // What fits the message being written, or the last one sent.
+    const names = [...new Set([...absent, ...(await read($, suggested))])]
+    const fitting = names.flatMap(n => [...skills, ...missing].find(s => s.name === n) ?? [])
+    const forMessage = fitting.length > 0 && typed === '' && (
+      <Box
+        flexDirection="column"
+        rowGap="sm"
+        paddingX="md"
+        paddingY="sm"
+        borderStyle="round"
+        borderColor="suggestion"
+      >
+        <Text size="footnote" dimColor>
+          {t.forMessage}
+        </Text>
+        {fitting.map(s => (
+          <Box justifyContent="space-between" alignItems="center" columnGap="md">
+            <Box flexDirection="column" flexShrink={1}>
+              <Text weight="semibold">
+                {s.isInstalled ? shortName(s.name) : t.isMissing(s.name)}
+              </Text>
+              <Text dimColor>{s.does}</Text>
+            </Box>
+            <Box flexShrink={0}>{act(s, 'fit', true)}</Box>
+          </Box>
+        ))}
+      </Box>
+    )
+
+    const results = async () => {
+      const mine = search(skills, typed, g => t.groups[g])
+      const others = search(missing, typed, g => t.groups[g])
+      const { value: plugins } = await $.state.get({ plugin: 'engine', key: 'plugins' } as const)
+      const offers = searchOffers(
+        await loadOffers($).catch(() => []),
+        typed,
+        new Set(plugins?.map(p => p.name)),
+      )
+      if (mine.length + others.length + offers.length === 0) {
+        return [<Text>{t.nothing(typed)}</Text>]
+      }
+
+      return [
+        ...(mine.length > 0 ? [section(t.all, mine.map(line))] : []),
+        ...(others.length > 0 ? [section(t.toAdd, others.map(line))] : []),
+        ...(offers.length > 0
+          ? [
+              section(
+                t.offers,
+                offers.map(o => (
+                  <Box justifyContent="space-between" alignItems="center" columnGap="md" paddingX={1}>
+                    <Box flexDirection="column" flexShrink={1}>
+                      <Text weight="semibold">{o.name}</Text>
+                      <Text dimColor maxLines={2}>
+                        {o.does}
+                      </Text>
+                      {o.home && <Link href={o.home} label={o.home.replace('https://', '')} />}
+                    </Box>
+                    <Box flexShrink={0}>
+                      <Button
+                        key={`offer:${o.install}`}
+                        label={t.installShort}
+                        onPress={press => putInstall($, o.install, press.surface)}
+                      />
+                    </Box>
+                  </Box>
+                )),
+              ),
+            ]
+          : []),
+      ]
+    }
+
+    const finder = async () => {
+      const list =
+        typed !== ''
+          ? await results()
+          : place === 'missing'
+            ? [<Text dimColor>{t.toAddHint}</Text>, ...grouped(missing)]
+            : grouped(place === '' ? skills : skills.filter(s => s.group === place))
+      const column = (
+        <Box flexDirection="column" flexGrow={1} flexShrink={1} rowGap="lg">
+          {forMessage}
+          {list}
+        </Box>
+      )
+
+      return [
+        <Input
+          key="search"
+          placeholder={t.whatToDo}
+          submitLabel={t.searchSubmit}
+          onInput={text => void update($, searched, () => text)}
+          onSubmit={text => void update($, searched, () => text)}
+        />,
+        ...(isWide
+          ? [
+              <Box columnGap="xl" alignItems="flex-start">
+                {sideNav}
+                {column}
+              </Box>,
+            ]
+          : [picker, column]),
+      ]
+    }
+
+    const notice = (
+      key: string,
+      title: string,
+      does: string | undefined,
+      button: ReturnType<typeof act>,
+      forget: () => Promise<unknown>,
+    ) => (
+      <Box
+        flexDirection="column"
+        rowGap="sm"
+        paddingX="md"
+        paddingY="md"
+        borderStyle="round"
+        borderColor="warning"
+      >
+        <Text size="heading" weight="semibold">
+          {title}
+        </Text>
+        {does && <Text>{does}</Text>}
+        <Box columnGap="sm">
+          {button}
+          <Button key={key} label={t.notNow} onPress={forget} />
+        </Box>
+      </Box>
+    )
+
+    const session = async () => {
       const now = await read($, message)
       const busy = await read($, isWorking)
       const context = await read($, contextTokens)
       const total = tokensOf(uses.reduce((sum, u) => sum + u.characters, 0))
-      const absent = await read($, wanted)
-      const missed = await read($, skipped)
 
       return [
         ...missing
           .filter(s => absent.includes(s.name))
-          .map(s => (
-            <Box
-              flexDirection="column"
-              rowGap="sm"
-              paddingX="md"
-              paddingY="md"
-              borderStyle="round"
-              borderColor="warning"
-            >
-              <Text size="heading" weight="semibold">
-                {t.isMissing(s.name)}
-              </Text>
-              <Text>{s.does}</Text>
-              <Box columnGap="sm">
-                <Button
-                  key={`absent:${s.name}`}
-                  variant="primary"
-                  label={t.installIt}
-                  onPress={press => putInstall($, sourceOf(s)?.install ?? s.name, press.surface)}
-                />
-                <Button
-                  key={`later:${s.name}`}
-                  label={t.notNow}
-                  onPress={() => update($, wanted, list => list.filter(n => n !== s.name))}
-                />
-              </Box>
-            </Box>
-          )),
-        ...missed.map(name => (
-          <Box
-            flexDirection="column"
-            rowGap="sm"
-            paddingX="md"
-            paddingY="md"
-            borderStyle="round"
-            borderColor="warning"
-          >
-            <Text>{t.skipped(name)}</Text>
-            <Box columnGap="sm">
-              <Button
-                key={`missed:${name}`}
-                variant="primary"
-                label={t.use}
-                onPress={async () => {
-                  const skill = skills.find(s => shortName(s.name) === name)
-                  await update($, skipped, list => list.filter(n => n !== name))
-                  if (skill) await putInChat($, skill.name)
-                }}
-              />
-              <Button
-                key={`forget:${name}`}
-                label={t.notNow}
-                onPress={() => update($, skipped, list => list.filter(n => n !== name))}
-              />
-            </Box>
-          </Box>
-        )),
+          .map(s =>
+            notice(`later:${s.name}`, t.isMissing(s.name), s.does, act(s, 'absent', true), () =>
+              update($, wanted, list => list.filter(n => n !== s.name)),
+            ),
+          ),
+        ...skills
+          .filter(s => missed.includes(shortName(s.name)))
+          .map(s =>
+            notice(`forget:${s.name}`, t.skipped(shortName(s.name)), undefined, act(s, 'missed', true), () =>
+              update($, skipped, list => list.filter(n => n !== shortName(s.name))),
+            ),
+          ),
         ...uses.map(u => {
           const tokens = tokensOf(u.characters)
           const share = context > total ? (100 * tokens) / context : undefined
@@ -714,88 +876,22 @@ export const register: Register = on => {
                 </Text>
                 <Text dimColor>{t.emptyHint}</Text>
               </Box>,
-              ...(skills.length > 0
-                ? [section(t.someOfYours, skills.filter(s => s.say !== '').slice(0, 3).map(mineRow))]
-                : []),
             ]
           : []),
       ]
     }
 
-    const inMine = () => {
-      const found = typed === '' ? skills : search(skills, typed, g => t.groups[g])
-
-      return [
-        field,
-        ...grouped(found, mineRow),
-        ...(found.length === 0
-          ? [
-              <Box flexDirection="column" rowGap="sm">
-                <Text>{t.noneOfYours(typed)}</Text>
-                <Box>
-                  <Button
-                    key="look-in-add"
-                    variant="primary"
-                    label={t.lookInAdd}
-                    onPress={() => update($, view, () => 'add')}
-                  />
-                </Box>
-              </Box>,
-            ]
-          : []),
-      ]
-    }
-
-    const inAdd = async () => {
-      const found = typed === '' ? missing : search(missing, typed, g => t.groups[g])
-      const { value: plugins } = await $.state.get({ plugin: 'engine', key: 'plugins' } as const)
-      const offers =
-        typed === ''
-          ? []
-          : searchOffers(await loadOffers($).catch(() => []), typed, new Set(plugins?.map(p => p.name)))
-
-      return [
-        field,
-        <Text dimColor>{typed === ''
-            ? t.toAddHint
-            : found.length + offers.length === 0
-              ? t.nothing(typed)
-              : t.found(found.length + offers.length, typed)}</Text>,
-        ...grouped(found, addRow),
-        ...(offers.length > 0
-          ? [
-              section(
-                t.offers,
-                offers.map(o =>
-                  row(
-                    o.name,
-                    o.does,
-                    {
-                      key: `offer:${o.install}`,
-                      label: t.installShort,
-                      onPress: press => putInstall($, o.install, press.surface),
-                    },
-                    o.home ? { href: o.home, label: o.home.replace('https://', '') } : undefined,
-                  ),
-                ),
-              ),
-            ]
-          : []),
-      ]
-    }
-
-    const body = shown === 'session' ? await inSession() : shown === 'mine' ? inMine() : await inAdd()
+    const body = isSession ? await session() : await finder()
     const isOn = await read($, isSuggesting)
 
     return (
-      <Box flexDirection="column" rowGap="lg" paddingX="sm" paddingY="sm">
-        <Box columnGap="sm" flexWrap="wrap" rowGap="sm">
-          {tab('session', t.viewSession)}
-          {tab('mine', t.viewMine(skills.length))}
-          {tab('add', t.viewAdd(missing.length))}
+      <Box flexDirection="column" rowGap="md" paddingX="sm" paddingY="sm">
+        <Box columnGap="sm" rowGap="sm" flexWrap="wrap">
+          {tab('find', t.viewFind)}
+          {tab('session', t.viewSession(uses.length))}
         </Box>
         {body}
-        <Box columnGap="md" flexWrap="wrap">
+        <Box columnGap="md" flexWrap="wrap" paddingTop="sm">
           <Button
             key="suggestions"
             plain

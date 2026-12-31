@@ -33,7 +33,7 @@ declare module 'claude-code' {
       isWorking: boolean
       skipped: string[]
       wanted: string[]
-      view: 'session' | 'mine' | 'add'
+      view: 'find' | 'session'
       contextTokens: number
     }
   }

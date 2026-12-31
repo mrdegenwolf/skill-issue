@@ -1,7 +1,7 @@
 {
   "name": "skill-issue",
   "displayName": "skill issue",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "See which skills Claude is using and how much they weigh, get the right one suggested while you type, and find new ones. English and French.",
   "author": { "name": "mrdegenwolf", "url": "https://github.com/mrdegenwolf" },
   "homepage": "https://github.com/mrdegenwolf/skill-issue",

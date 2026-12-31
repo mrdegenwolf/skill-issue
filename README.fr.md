@@ -44,6 +44,8 @@ Ce sont des faits, pas des suppositions, mais ils ont une limite : un skill char
 
 Tes skills sont rangés selon ce que tu veux faire, chacun expliqué en une phrase, avec un exemple de demande. Certains ne se lancent jamais seuls, et l'onglet te dit lesquels.
 
+Dans l'app Claude, les groupes sont à gauche et la liste à droite, avec le skill qui convient à ton message tout en haut.
+
 Cherche par besoin plutôt que par nom : `bug`, `pdf`, `tweet`. La recherche couvre aussi les sources de plugins que ton Claude Code connaît déjà (leurs descriptions sont surtout en anglais). Pour un skill que tu n'as pas, un bouton met la commande d'installation dans le chat. Rien ne s'installe tant que tu ne l'envoies pas.
 
 ## Des skills à découvrir

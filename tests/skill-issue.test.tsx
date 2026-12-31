@@ -240,7 +240,7 @@ test('an app that places the tab late still says it opened', async ($, on) => {
   expect(text).toBe('Tab opened.')
 })
 
-test('the app panel shows the session, the skills and what to add', async ($, on) => {
+test('the app panel finds a skill by group, by search, and among those to add', async ($, on) => {
   engine(on, FEW)
   on('env.get', () => ({ value: undefined }))
   const filled: string[] = []
@@ -251,26 +251,45 @@ test('the app panel shows the session, the skills and what to add', async ($, on
     return { isFilled: true, text: e.text, cursor: 0 }
   })
   for (const surface of APPS) {
-    const ui = await $.ui.mount({ ...PANE, surface })
-    await ui.press({ key: 'view:session' })
-    expect(await ui.find({ type: 'Text', text: /No skill used yet/ })).toBeDefined()
-    await ui.press({ key: 'view:mine' })
-    await ui.press({ key: 'use:animate' })
-    expect(filled.pop()).toBe('/animate ')
-    await ui.input({ key: 'search:mine', text: 'zzz' })
-    await ui.press({ key: 'look-in-add' })
-    expect(await ui.find({ type: 'Text', text: /Nothing for “zzz”/ })).toBeDefined()
-    await ui.press({ key: 'view:add' })
-    expect(await ui.find({ key: 'add:animate' })).toBe(undefined)
-    await ui.press({ key: 'add:impeccable' })
-    expect(filled.pop()).toMatch(/running: claude plugin install impeccable --marketplace pbakaus\/impeccable/)
-    await ui.unmount()
+    for (const bodyColumns of [135, 60]) {
+      const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns }, surface })
+      const pick = (to: string) =>
+        bodyColumns === 135 ? ui.press({ key: `group:${to}` }) : ui.select({ key: 'place', value: to || 'all' })
+      await pick('')
+      expect(await ui.find({ key: 'skill:anthropic-skills:pdf' })).toBeDefined()
+      await pick('animate')
+      expect(await ui.find({ key: 'skill:anthropic-skills:pdf' })).toBe(undefined)
+      await ui.press({ key: 'quick:animate' })
+      expect(filled.pop()).toBe('/animate ')
+      await ui.press({ key: 'skill:animate' })
+      expect(await ui.find({ type: 'Text', text: /Example: “animate the opening of this menu”/ })).toBeDefined()
+      await ui.press({ key: 'act:animate' })
+      expect(filled.pop()).toBe('/animate ')
+      await ui.press({ key: 'skill:animate' })
+
+      await pick('missing')
+      expect(await ui.find({ key: 'skill:animate' })).toBe(undefined)
+      await ui.press({ key: 'quick:impeccable' })
+      expect(filled.pop()).toMatch(/running: claude plugin install impeccable --marketplace pbakaus\/impeccable/)
+
+      await ui.input({ key: 'search', text: 'pdf' })
+      expect(await ui.find({ key: 'skill:anthropic-skills:pdf' })).toBeDefined()
+      await ui.input({ key: 'search', text: 'crash' })
+      expect(await ui.find({ key: 'skill:systematic-debugging' })).toBeDefined()
+      await ui.input({ key: 'search', text: 'zzz' })
+      expect(await ui.find({ type: 'Text', text: /Nothing for “zzz”/ })).toBeDefined()
+      await ui.input({ key: 'search', text: '' })
+      await pick('')
+      await ui.unmount()
+    }
   }
 })
 
 test('the app panel follows a skill while Claude uses it', async ($, on) => {
   engine(on, FEW)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'view:session' })
+  expect(await ui.find({ type: 'Text', text: /No skill used yet/ })).toBeDefined()
   await $.turn.start({ text: 'animate the menu', turnId: '1' })
   await $.tool.call({ tool: 'Skill', skill: 'animate' })
   await $.skill.prompt({ skill: 'animate', text: 'x'.repeat(8000) })
@@ -302,6 +321,10 @@ test('a skill the message names but that is not installed can be added', async (
   await $.turn.start({ text, turnId: '1' })
   await $.turn.complete({ text: 'done', answer: 'done', turnId: '1', reason: 'answer' } as never)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /For your message/ })).toBeDefined()
+  await ui.press({ key: 'fit:frontend-design' })
+  expect(filled.pop()).toMatch(/frontend-design@claude-plugins-official/)
+  await ui.press({ key: 'view:session' })
   expect(await ui.find({ type: 'Text', text: /frontend-design isn’t installed/ })).toBeDefined()
   await ui.press({ key: 'absent:frontend-design' })
   expect(filled.pop()).toMatch(/claude plugin install frontend-design@claude-plugins-official/)

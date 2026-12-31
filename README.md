@@ -44,6 +44,8 @@ These are facts, not guesses, but they have a limit: a loaded skill was read, no
 
 Your skills are grouped by what you want to get done, each explained in one sentence, with an example of what to ask. Some never start by themselves, and the tab tells you which.
 
+In the Claude app, the groups stand on the left and the list on the right, with the skill that fits your message on top.
+
 Search by need rather than by name: `bug`, `pdf`, `payments`. The search also covers the plugin marketplaces your Claude Code already knows. For a skill you don't have, a button puts the install command in the chat. Nothing is installed until you send it.
 
 ## Skills worth meeting

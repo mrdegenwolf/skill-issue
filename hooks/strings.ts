@@ -37,9 +37,11 @@ type Strings = {
   copied: (command: string) => string
   offers: string
   // The app's panel.
-  viewSession: string
-  viewMine: (size: number) => string
-  viewAdd: (size: number) => string
+  viewFind: string
+  viewSession: (size: number) => string
+  all: string
+  whatToDo: string
+  forMessage: string
   isMissing: (name: string) => string
   installIt: string
   installShort: string
@@ -50,9 +52,6 @@ type Strings = {
   calledBy: (by: Use['by']) => string
   emptyTitle: string
   emptyHint: string
-  someOfYours: string
-  noneOfYours: (search: string) => string
-  lookInAdd: string
   // Put in the chat for the person to send: apps don't run /plugin.
   askInstall: (command: string) => string
   // Read by Claude: see `prompt.submit` in register.tsx.
@@ -132,9 +131,11 @@ export const STRINGS: Record<Language, Strings> = {
     install: 'Put the install command in chat',
     copied: command => `Your message is still in the chat, so the command was copied instead: ${command}`,
     offers: 'From your plugin marketplaces',
-    viewSession: 'This session',
-    viewMine: size => `My skills ${size}`,
-    viewAdd: size => `Add more ${size}`,
+    viewFind: 'Find a skill',
+    viewSession: size => (size === 0 ? 'This session' : `This session ${size}`),
+    all: 'All my skills',
+    whatToDo: 'What do you want to do? animate, bug, pdf, tweet',
+    forMessage: 'For your message',
     isMissing: name => `${name} isn’t installed`,
     installIt: 'Install it',
     installShort: 'Install',
@@ -146,9 +147,6 @@ export const STRINGS: Record<Language, Strings> = {
     calledBy: by => (by === 'you' ? 'You called it' : 'Claude called it'),
     emptyTitle: 'No skill used yet',
     emptyHint: 'When Claude loads one, it shows here, with how much of it was read.',
-    someOfYours: 'Some of yours to try',
-    noneOfYours: search => `None of your skills matches “${search}”.`,
-    lookInAdd: 'Look in the ones to add',
     askInstall: command =>
       `Install this Claude Code plugin for me by running: ${command}\nIf “claude” is not found, use the program named by the CLAUDE_CODE_EXECPATH environment variable. Then tell me to open a new session.`,
     missingNote: (name, command) =>
@@ -216,9 +214,11 @@ export const STRINGS: Record<Language, Strings> = {
     install: 'Mettre la commande d’installation dans le chat',
     copied: command => `Ton message est resté dans le chat, la commande a donc été copiée : ${command}`,
     offers: 'Dans tes sources de plugins',
-    viewSession: 'Cette session',
-    viewMine: size => `Mes skills ${size}`,
-    viewAdd: size => `À ajouter ${size}`,
+    viewFind: 'Trouver un skill',
+    viewSession: size => (size === 0 ? 'Cette session' : `Cette session ${size}`),
+    all: 'Tous mes skills',
+    whatToDo: 'Que veux-tu faire ? animer, bug, pdf, tweet',
+    forMessage: 'Pour ton message',
     isMissing: name => `${name} n’est pas installé`,
     installIt: 'L’installer',
     installShort: 'Installer',
@@ -230,9 +230,6 @@ export const STRINGS: Record<Language, Strings> = {
     calledBy: by => (by === 'you' ? 'Appelé par toi' : 'Appelé par Claude'),
     emptyTitle: 'Aucun skill utilisé pour l’instant',
     emptyHint: 'Dès que Claude en charge un, il s’affiche ici, avec la quantité lue.',
-    someOfYours: 'Quelques-uns des tiens à essayer',
-    noneOfYours: search => `Aucun de tes skills ne correspond à « ${search} ».`,
-    lookInAdd: 'Chercher dans ceux à ajouter',
     askInstall: command =>
       `Installe ce plugin Claude Code pour moi en lançant : ${command}\nSi « claude » est introuvable, utilise le programme indiqué par la variable d’environnement CLAUDE_CODE_EXECPATH. Puis dis-moi d’ouvrir une nouvelle session.`,
     missingNote: (name, command) =>
