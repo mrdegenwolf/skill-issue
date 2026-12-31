@@ -34,7 +34,7 @@ Une ligne au-dessus du chat nomme les skills en cours, en vert pendant que Claud
 - son poids : la quantité de texte que Claude en a lue, et sa part dans la conversation
 - lesquels de ses fichiers Claude a ouverts
 
-Si tu cites un skill et que Claude répond sans le charger, tu es prévenu, avec un bouton pour l'appeler toi-même.
+Si tu cites un skill et que Claude répond sans le charger, tu es prévenu, avec un bouton pour l'appeler toi-même. Si le skill n'est pas installé, un bouton te propose de l'ajouter.
 
 Ce sont des faits, pas des suppositions, mais ils ont une limite : un skill chargé a été lu, pas forcément suivi. **Demander à Claude ce qu'il en a fait** pose la question à ta place dans le chat.
 
@@ -86,11 +86,14 @@ L'extension démarre en anglais. `/skill-issue fr` passe en français, `/skill-i
 
 Ce que tu écris est comparé à une liste de mots-clés, sur ta machine. Rien n'est enregistré, envoyé ailleurs ou transmis à un modèle. Pour montrer ce qu'une session a utilisé quand tu la reprends, l'extension garde les noms, les tailles et les noms de fichiers de ses skills pour tes 20 dernières sessions, sur ta machine aussi. Elle ne garde jamais ce que toi ou Claude avez écrit.
 
-Il y a une exception. Depuis un téléphone ou le web (Remote Control), l'extension ne peut pas voir ton message avant l'envoi. Quand un skill correspond, elle ajoute à ce message une courte note qui demande à Claude de citer le skill en fin de réponse s'il est utile. Cela arrive au plus une fois par skill et par session, et couper les suggestions l'arrête.
+Dans deux cas, elle ajoute à ton message une courte note pour Claude, au plus une fois par skill et par session. Couper les suggestions arrête les deux.
+
+- Tu cites un skill qui n'est pas installé : la note indique à Claude la commande qui l'ajoute, et lui dit de te demander d'abord.
+- Tu écris depuis un téléphone ou le web (Remote Control), où l'extension ne voit pas ton message avant l'envoi : la note demande à Claude de citer le skill qui convient en fin de réponse, s'il est utile.
 
 ## Pourquoi Claude Code te prévient à l'installation
 
-Claude Code dit que cette extension peut approuver ou modifier ce que fait Claude, parce qu'elle écoute les outils qu'il lance. Elle le fait pour voir quels skills sont chargés et lesquels de leurs fichiers sont lus. Elle n'approuve, ne bloque et ne modifie aucune de ces actions, et ne fait aucune requête sur internet. Son seul changement à un message est la note décrite plus haut. Le code est court : [`hooks/register.tsx`](hooks/register.tsx) contient tout ce qu'elle écoute.
+Claude Code dit que cette extension peut approuver ou modifier ce que fait Claude, parce qu'elle écoute les outils qu'il lance. Elle le fait pour voir quels skills sont chargés et lesquels de leurs fichiers sont lus. Elle n'approuve, ne bloque et ne modifie aucune de ces actions, et ne fait aucune requête sur internet. Ses seuls changements à un message sont les notes décrites plus haut. Le code est court : [`hooks/register.tsx`](hooks/register.tsx) contient tout ce qu'elle écoute.
 
 ## Ajouter un skill
 
@@ -99,7 +102,7 @@ L'onglet montre seulement les skills que tu as. Un skill qu'elle ne connaît pas
 ## Bon à savoir
 
 - Les poids sont des estimations, à quatre caractères par token. Les skills chargés par un sous-agent comptent aussi, même si sa conversation est séparée de la tienne.
-- Testée dans un vrai terminal avec Claude Code 2.1.358 sur macOS. Les chemins Windows, l'app de bureau, VS Code et le mobile ne sont couverts que par des tests simulés.
+- Testée dans un vrai terminal avec Claude Code 2.1.358 sur macOS, et ouverte dans l'app Claude sous Windows. VS Code et le mobile ne sont couverts que par des tests simulés.
 - À travers Remote Control (l'app Claude qui pilote un autre ordinateur), l'onglet demande un Claude Code récent sur cet ordinateur. Sinon, `/skill-issue` répond dans le chat avec les skills utilisés dans la session.
 - Il faut un terminal d'au moins 110 colonnes pour que l'onglet se place à côté du chat. En dessous, il s'ouvre au-dessus de la zone de saisie.
 - Elle utilise l'interface des extensions de Claude Code pour les « hooks modules », encore en accès anticipé, qui peut changer d'une version à l'autre.

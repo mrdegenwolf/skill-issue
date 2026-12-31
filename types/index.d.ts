@@ -32,6 +32,8 @@ declare module 'claude-code' {
       message: number
       isWorking: boolean
       skipped: string[]
+      wanted: string[]
+      view: 'session' | 'mine' | 'add'
       contextTokens: number
     }
   }

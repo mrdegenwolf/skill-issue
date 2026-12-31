@@ -36,6 +36,27 @@ type Strings = {
   install: string
   copied: (command: string) => string
   offers: string
+  // The app's panel.
+  viewSession: string
+  viewMine: (size: number) => string
+  viewAdd: (size: number) => string
+  isMissing: (name: string) => string
+  installIt: string
+  installShort: string
+  useShort: string
+  notNow: string
+  weight: string
+  weightText: (tokens: string, share: number | undefined) => string
+  calledBy: (by: Use['by']) => string
+  emptyTitle: string
+  emptyHint: string
+  someOfYours: string
+  noneOfYours: (search: string) => string
+  lookInAdd: string
+  // Put in the chat for the person to send: apps don't run /plugin.
+  askInstall: (command: string) => string
+  // Read by Claude: see `prompt.submit` in register.tsx.
+  missingNote: (name: string, command: string) => string
   ignore: string
   // Read by Claude, not by the person: see `prompt.submit` in register.tsx.
   mention: (skills: string) => string
@@ -57,7 +78,7 @@ export const STRINGS: Record<Language, Strings> = {
     title: 'skill issue',
     opened: 'Tab opened.',
     noPlace:
-      'This session has nowhere to draw the tab, so here is the short version. From the Claude app, the computer that runs the session needs a recent Claude Code: update it, then restart its Remote Control. Type /skill-issue all for the whole list.',
+      'If no tab opened beside the chat, this session has nowhere to draw it. When the app drives another computer, that computer needs a recent Claude Code: update it, then restart its Remote Control. /skill-issue all lists every skill here.',
     groups: {
       design: 'Design an interface',
       critique: 'Critique an interface',
@@ -111,6 +132,27 @@ export const STRINGS: Record<Language, Strings> = {
     install: 'Put the install command in chat',
     copied: command => `Your message is still in the chat, so the command was copied instead: ${command}`,
     offers: 'From your plugin marketplaces',
+    viewSession: 'This session',
+    viewMine: size => `My skills ${size}`,
+    viewAdd: size => `Add more ${size}`,
+    isMissing: name => `${name} isn’t installed`,
+    installIt: 'Install it',
+    installShort: 'Install',
+    useShort: 'Use',
+    notNow: 'Not now',
+    weight: 'Weight',
+    weightText: (tokens, share) =>
+      `${tokens} tokens${share === undefined ? '' : `, ${percent(share, 'en')} of the conversation`}`,
+    calledBy: by => (by === 'you' ? 'You called it' : 'Claude called it'),
+    emptyTitle: 'No skill used yet',
+    emptyHint: 'When Claude loads one, it shows here, with how much of it was read.',
+    someOfYours: 'Some of yours to try',
+    noneOfYours: search => `None of your skills matches “${search}”.`,
+    lookInAdd: 'Look in the ones to add',
+    askInstall: command =>
+      `Install this Claude Code plugin for me by running: ${command}\nIf “claude” is not found, use the program named by the CLAUDE_CODE_EXECPATH environment variable. Then tell me to open a new session.`,
+    missingNote: (name, command) =>
+      `The user named the ${name} skill, which is not installed here. It comes with a plugin they can add with: ${command}. Say so in one sentence and offer to install it; do not install it unless they agree. Then do your best with the request.`,
     ignore: 'ignore',
     mention: skills =>
       `The user's skill issue extension, which helps them remember their skills, matched these by keyword: ${skills}. ` +
@@ -120,7 +162,7 @@ export const STRINGS: Record<Language, Strings> = {
     title: 'skill issue',
     opened: 'Onglet ouvert.',
     noPlace:
-      'Cette session n’a pas d’endroit où dessiner l’onglet, voici donc la version courte. Depuis l’app Claude, l’ordinateur qui fait tourner la session doit avoir un Claude Code récent : mets-le à jour, puis redémarre son Remote Control. Tape /skill-issue all pour la liste complète.',
+      'Si aucun onglet ne s’est ouvert à côté du chat, cette session n’a pas d’endroit où le dessiner. Quand l’app pilote un autre ordinateur, celui-ci doit avoir un Claude Code récent : mets-le à jour, puis redémarre son Remote Control. /skill-issue all donne la liste complète ici.',
     groups: {
       design: 'Dessiner une interface',
       critique: 'Critiquer une interface',
@@ -174,6 +216,27 @@ export const STRINGS: Record<Language, Strings> = {
     install: 'Mettre la commande d’installation dans le chat',
     copied: command => `Ton message est resté dans le chat, la commande a donc été copiée : ${command}`,
     offers: 'Dans tes sources de plugins',
+    viewSession: 'Cette session',
+    viewMine: size => `Mes skills ${size}`,
+    viewAdd: size => `À ajouter ${size}`,
+    isMissing: name => `${name} n’est pas installé`,
+    installIt: 'L’installer',
+    installShort: 'Installer',
+    useShort: 'Utiliser',
+    notNow: 'Plus tard',
+    weight: 'Poids',
+    weightText: (tokens, share) =>
+      `${tokens} tokens${share === undefined ? '' : `, ${percent(share, 'fr')} de la conversation`}`,
+    calledBy: by => (by === 'you' ? 'Appelé par toi' : 'Appelé par Claude'),
+    emptyTitle: 'Aucun skill utilisé pour l’instant',
+    emptyHint: 'Dès que Claude en charge un, il s’affiche ici, avec la quantité lue.',
+    someOfYours: 'Quelques-uns des tiens à essayer',
+    noneOfYours: search => `Aucun de tes skills ne correspond à « ${search} ».`,
+    lookInAdd: 'Chercher dans ceux à ajouter',
+    askInstall: command =>
+      `Installe ce plugin Claude Code pour moi en lançant : ${command}\nSi « claude » est introuvable, utilise le programme indiqué par la variable d’environnement CLAUDE_CODE_EXECPATH. Puis dis-moi d’ouvrir une nouvelle session.`,
+    missingNote: (name, command) =>
+      `L'utilisateur a cité le skill ${name}, qui n'est pas installé ici. Il vient d'un plugin qui s'ajoute avec : ${command}. Dis-le en une phrase et propose de l'installer ; ne l'installe pas sans son accord. Puis fais au mieux avec sa demande.`,
     ignore: 'ignorer',
     mention: skills =>
       `L'extension skill issue de l'utilisateur, qui l'aide à retenir ses skills, a repéré par mots-clés : ${skills}. ` +

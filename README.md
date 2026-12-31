@@ -34,7 +34,7 @@ A line above the prompt names the skills in use, in green while Claude works. Ty
 - its weight: how much text Claude read from it, and its share of the conversation
 - which of its files Claude opened
 
-If you name a skill and Claude answers without loading it, you are told, with a button to call it yourself.
+If you name a skill and Claude answers without loading it, you are told, with a button to call it yourself. If the skill isn't installed, you get a button to add it.
 
 These are facts, not guesses, but they have a limit: a loaded skill was read, not necessarily followed. **Ask Claude what it applied** puts that question in the chat for you.
 
@@ -86,11 +86,14 @@ The plugin starts in English. `/skill-issue fr` switches to French and `/skill-i
 
 What you type is compared with a list of keywords on your machine. It is not saved, sent anywhere, or passed to a model. To show what a session used when you resume it, the plugin keeps the names, sizes and file names of its skills for your last 20 sessions, on your machine too. It never keeps what you or Claude wrote.
 
-There is one exception. From a phone or the web (Remote Control), the plugin can't see your message before you send it. When a skill matches, it adds a short note to that message, asking Claude to name the skill at the end of its reply if it is useful. That happens at most once per skill and per session, and turning suggestions off stops it.
+In two cases it adds a short note for Claude to your message, at most once per skill and per session. Turning suggestions off stops both.
+
+- You name a skill that isn't installed: the note tells Claude which command adds it, and to ask you first.
+- You write from a phone or the web (Remote Control), where the plugin can't see your message before you send it: the note asks Claude to name the skill that fits at the end of its reply, if it is useful.
 
 ## Why Claude Code warns you at install
 
-Claude Code says this plugin can approve or change what Claude does, because it listens to the tools Claude runs. It does so to see which skills are loaded and which of their files are read. It approves, blocks and changes none of these actions, and makes no network request. Its one change to a message is the note described above. The code is short: [`hooks/register.tsx`](hooks/register.tsx) holds every hook.
+Claude Code says this plugin can approve or change what Claude does, because it listens to the tools Claude runs. It does so to see which skills are loaded and which of their files are read. It approves, blocks and changes none of these actions, and makes no network request. Its only change to a message is the notes described above. The code is short: [`hooks/register.tsx`](hooks/register.tsx) holds every hook.
 
 ## Add a skill
 
@@ -116,7 +119,7 @@ claude plugin test .
 ## Good to know
 
 - Weights are estimates, at four characters to a token. Skills loaded by a subagent count too, although its conversation is separate from yours.
-- Tested in a real terminal with Claude Code 2.1.358 on macOS. Windows paths, the desktop app, VS Code and mobile are only covered by simulated tests.
+- Tested in a real terminal with Claude Code 2.1.358 on macOS, and opened in the Claude app on Windows. VS Code and mobile are only covered by simulated tests.
 - Over Remote Control (the Claude app driving another computer), the tab needs a recent Claude Code on that computer. Without it, `/skill-issue` answers in the chat with the skills used in the session.
 - The tab needs a terminal at least 110 columns wide to sit beside the chat. In a narrower one it opens above the prompt.
 - It uses Claude Code's plugin interface for hooks modules, which is in early access and may change between versions.

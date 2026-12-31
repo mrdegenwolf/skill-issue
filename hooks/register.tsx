@@ -1,12 +1,20 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, Register, RenderSurface } from 'claude-code'
 
 import type { Language } from '../types'
 import { GROUPS } from './catalogue'
 import { namedIn, shortName } from './names'
 import { loadOffers, searchOffers } from './shop'
 import type { Offer } from './shop'
-import { entryNamed, missingFrom, search, skillsFrom, sourceOf, suggest } from './skills'
+import {
+  entryNamed,
+  missingFrom,
+  search,
+  skillsFrom,
+  sourceOf,
+  suggest,
+  wantedFrom,
+} from './skills'
 import type { Skill } from './skills'
 import { count, STRINGS } from './strings'
 import {
@@ -38,6 +46,9 @@ const used = atom({ plugin: 'skill-issue', key: 'used' } as const, [])
 const message = atom({ plugin: 'skill-issue', key: 'message' } as const, 0)
 const isWorking = atom({ plugin: 'skill-issue', key: 'isWorking' } as const, false)
 const skipped = atom({ plugin: 'skill-issue', key: 'skipped' } as const, [])
+// The skills the last message named that are not installed.
+const wanted = atom({ plugin: 'skill-issue', key: 'wanted' } as const, [])
+const view = atom({ plugin: 'skill-issue', key: 'view' } as const, 'session')
 const contextTokens = atom({ plugin: 'skill-issue', key: 'contextTokens' } as const, 0)
 
 const setLanguage = async ($: EngineInterface, to: Language) => {
@@ -61,17 +72,33 @@ const putInChat = async ($: EngineInterface, name: string) => {
   if (!isFilled) $.ui.toast(STRINGS[await read($, language)].typeIt(name))
 }
 
-// An install command replaces nothing the person was writing.
-const putInstall = async ($: EngineInterface, install: string) => {
-  const command = `/plugin install ${install}`
+// Put in the chat for the person to send, never run from here. It replaces
+// nothing they were writing. /plugin only exists in the terminal: in an app,
+// Claude is asked to run the same command.
+const putInstall = async ($: EngineInterface, install: string, surface: RenderSurface) => {
+  const t = STRINGS[await read($, language)]
+  const command =
+    surface === 'terminal'
+      ? `/plugin install ${install}`
+      : t.askInstall(`claude plugin install ${install}`)
   const { text } = await $.prompt.read()
   if (text.trim() === '' && (await $.prompt.fill({ text: command })).isFilled) return
-  await $.ui.copy({ text: command })
-  $.ui.toast(STRINGS[await read($, language)].copied(command))
+  await $.ui.copy({ text: command, surface })
+  $.ui.toast(t.copied(command))
 }
 
 const openTab = ($: EngineInterface, title: string) =>
   $.ui.open({ id: 'skill-issue', title, focus: true, columns: 56, rows: 24 })
+
+// An app attaches a place for the tab a moment after it is asked for.
+const isTabShown = async ($: EngineInterface) => {
+  for (let i = 0; i < 8; i += 1) {
+    if ((await $.ui.panes()).some(pane => pane.id === TAB && pane.isPlaced)) return true
+    await $.clock.sleep(250)
+  }
+
+  return false
+}
 
 // The person's own skills first. One they don't have only comes up when none of
 // theirs fits.
@@ -79,11 +106,13 @@ const suggestFor = async ($: EngineInterface, request: string): Promise<Skill[]>
   const isOn = await read($, isSuggesting)
   const mine = isOn ? await readSkills($) : []
   const without = await read($, ignored)
+  const missing = isOn ? missingFrom(mine, await read($, language)) : []
+  const named = wantedFrom(missing, request).filter(s => !without.includes(s.name))
   const own = suggest(mine, request, without)
   const found =
-    own.length > 0 || !isOn
-      ? own
-      : suggest(missingFrom(mine, await read($, language)), request, without, mine).slice(0, 1)
+    named.length + own.length > 0
+      ? [...named, ...own].slice(0, 2)
+      : suggest(missing, request, without, mine).slice(0, 1)
   const names = found.map(s => s.name)
   if (names.join() !== (await read($, suggested)).join()) {
     await update($, suggested, () => names)
@@ -166,6 +195,14 @@ const measure = async ($: EngineInterface) => {
   await update($, contextTokens, () => context.tokens ?? 0)
 }
 
+// How much of the conversation a skill takes, as a thin bar that reads on a
+// light and on a dark ground.
+const bar = (share: number) => {
+  const width = Math.max(6, Math.min(480, (480 * share) / 100))
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="5" viewBox="0 0 480 5"><rect width="480" height="5" rx="2.5" fill="#808080" fill-opacity=".25"/><rect width="${width.toFixed(1)}" height="5" rx="2.5" fill="#8f99f0"/></svg>`
+}
+
 // The skills Claude itself asked for, until their text is handed to it.
 const asked = new Set<string>()
 let request = ''
@@ -197,6 +234,10 @@ export const register: Register = on => {
     await update($, message, n => n + 1)
     await update($, isWorking, () => true)
     await update($, skipped, () => [])
+    const missing = missingFrom(await readSkills($), await read($, language))
+    const without = await read($, ignored)
+    const named = wantedFrom(missing, e.text).filter(s => !without.includes(s.name))
+    await update($, wanted, () => named.map(s => s.name))
 
     return next(e)
   }).catch(($, e, next) => next(e))
@@ -273,7 +314,7 @@ export const register: Register = on => {
     await loadOffers($).catch(() => [])
     await measure($).catch(() => {})
     const { isPlaced } = await openTab($, t.title)
-    if (isPlaced) return { text: t.opened }
+    if (isPlaced || (await isTabShown($).catch(() => false))) return { text: t.opened }
 
     // Nowhere to draw a tab: the session's skills go in the conversation. The
     // tab stays open, and shows if the app attaches a place for it later.
@@ -307,32 +348,46 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // From a phone or the web (Remote Control) nothing is seen before the message
-  // is sent. So Claude is asked to name the skill in its reply, once a session.
+  // Two notes for Claude, each at most once a session. When the message names a
+  // skill that isn't installed, Claude is told how it can be. And from a phone
+  // or the web (Remote Control), where nothing is seen before the message is
+  // sent, it is asked to name the skill that fits in its reply.
   on('prompt.submit', async ($, e, next) => {
+    if (e.isMeta || e.command || !(await read($, isSuggesting))) return next(e)
     const isRemote =
       e.origin.kind === 'bridge' ||
       (e.origin.kind === 'sdk' &&
         (await $.env.get('CLAUDE_CODE_ENVIRONMENT_KIND')) === 'bridge')
-    if (!isRemote || e.isMeta || e.command) return next(e)
+    if (!isRemote && e.origin.kind !== 'composer' && e.origin.kind !== 'sdk') return next(e)
 
+    const t = STRINGS[await read($, language)]
     const before = await read($, mentioned)
-    const fresh = (await suggestFor($, e.text)).filter(
-      s => s.isInstalled && !before.includes(s.name),
-    )
-    if (fresh.length === 0) return next(e)
-    await update($, mentioned, names => [...names, ...fresh.map(s => s.name)])
-    const list = fresh.map(s => `/${s.name} (${s.does})`).join(', ')
-    const note = STRINGS[await read($, language)].mention(list)
+    const isFresh = (s: Skill) => !before.includes(s.name)
+    const missing = missingFrom(await readSkills($), await read($, language))
+    const named = wantedFrom(missing, e.text).filter(isFresh)
+    const fitting = isRemote
+      ? (await suggestFor($, e.text)).filter(s => s.isInstalled && isFresh(s))
+      : []
+    if (named.length + fitting.length === 0) return next(e)
+    await update($, mentioned, names => [...names, ...[...named, ...fitting].map(s => s.name)])
+    const list = fitting.map(s => `/${s.name} (${s.does})`).join(', ')
+    const notes = [
+      ...named.map(s =>
+        t.missingNote(s.name, `claude plugin install ${sourceOf(s)?.install ?? s.name}`),
+      ),
+      ...(fitting.length > 0 ? [t.mention(list)] : []),
+    ]
 
-    return next({ ...e, context: [...(e.context ?? []), note] })
+    return next({ ...e, context: [...(e.context ?? []), ...notes] })
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const names = await read($, suggested)
+    const absent = names.length > 0 ? [] : (await read($, wanted)).slice(0, 2)
     const missed = names.length > 0 ? [] : (await read($, skipped)).slice(0, 2)
-    const line = names.length + missed.length > 0 ? undefined : await readLine($)
-    if (e.props.hasSurvey || (names.length + missed.length === 0 && !line)) return next(e)
+    const isQuiet = names.length + absent.length + missed.length === 0
+    const line = isQuiet ? await readLine($) : undefined
+    if (e.props.hasSurvey || (isQuiet && !line)) return next(e)
     const { Box, Text, Button } = $.ui.resolve(e)
     const spoken = await read($, language)
     const t = STRINGS[spoken]
@@ -351,6 +406,7 @@ export const register: Register = on => {
                 await update($, suggested, () => [])
                 if (s.isInstalled) return putInChat($, s.name)
                 await update($, openGroup, () => 'missing')
+                await update($, view, () => 'add')
                 await update($, openSkill, () => s.name)
                 await openTab($, t.title)
               }}
@@ -382,6 +438,28 @@ export const register: Register = on => {
             </Text>
           </Button>
         )}
+        {absent.flatMap(name => skills.find(s => s.name === name) ?? []).map(s => (
+          <Box gap={1}>
+            <Box flexShrink={1}>
+              <Text color="warning" wrap="end">
+                {t.isMissing(s.name)}
+              </Text>
+            </Box>
+            <Button
+              key={`absent:${s.name}`}
+              plain
+              label={t.installIt}
+              onPress={press => putInstall($, sourceOf(s)?.install ?? s.name, press.surface)}
+            />
+            <Button
+              key={`later:${s.name}`}
+              plain
+              dimColor
+              label={t.ignore}
+              onPress={() => update($, wanted, list => list.filter(n => n !== s.name))}
+            />
+          </Box>
+        ))}
         {missed.map(name => (
           <Box gap={1}>
             <Box flexShrink={1}>
@@ -408,6 +486,335 @@ export const register: Register = on => {
             />
           </Box>
         ))}
+      </Box>
+    )
+  })
+
+  // The app's panel: three views, cards and real buttons. The terminal, which
+  // has one text size and little room, keeps the folded list below.
+  on('ui.render', { component: 'Pane', requestId: TAB }, async ($, e, next) => {
+    if (e.surface === 'terminal' || e.props.placement === 'widget') return next(e)
+    const { Box, Text, Button, Input, Link, Svg } = $.ui.resolve(e)
+    const spoken = await read($, language)
+    const t = STRINGS[spoken]
+    const shown = await read($, view)
+    const typed = (await read($, searched)).trim()
+    const skills = await readSkills($)
+    const missing = missingFrom(skills, spoken)
+
+    const tab = (to: 'session' | 'mine' | 'add', label: string) => (
+      <Button
+        key={`view:${to}`}
+        variant={shown === to ? 'primary' : 'secondary'}
+        label={label}
+        onPress={async () => {
+          await update($, searched, () => '')
+          await update($, view, () => to)
+        }}
+      />
+    )
+
+    const field = (
+      <Input
+        key={`search:${shown}`}
+        placeholder={t.searchExample}
+        submitLabel={t.searchSubmit}
+        onInput={text => void update($, searched, () => text)}
+        onSubmit={text => void update($, searched, () => text)}
+      />
+    )
+
+    const row = (
+      name: string,
+      does: string,
+      act: { key: string; label: string; onPress: (press: { surface: RenderSurface }) => Promise<unknown> },
+      link?: { href: string; label: string },
+      isManual = false,
+    ) => (
+      <Box justifyContent="space-between" alignItems="center" columnGap="md">
+        <Box flexDirection="column" flexShrink={1}>
+          <Text weight="semibold">{name}</Text>
+          <Text dimColor maxLines={2}>
+            {does}
+          </Text>
+          {isManual && (
+            <Text size="footnote" dimColor>
+              {t.manual}
+            </Text>
+          )}
+          {link && <Link href={link.href} label={link.label} />}
+        </Box>
+        <Box flexShrink={0}>
+          <Button key={act.key} label={act.label} onPress={act.onPress} />
+        </Box>
+      </Box>
+    )
+
+    const mineRow = (s: Skill) =>
+      row(
+        shortName(s.name),
+        s.does,
+        { key: `use:${s.name}`, label: t.useShort, onPress: () => putInChat($, s.name) },
+        undefined,
+        s.isManual,
+      )
+
+    const addRow = (s: Skill) => {
+      const source = sourceOf(s)
+
+      return row(
+        s.name,
+        s.does,
+        {
+          key: `add:${s.name}`,
+          label: t.installShort,
+          onPress: press => putInstall($, source?.install ?? s.name, press.surface),
+        },
+        source && { href: `https://github.com/${source.repo}`, label: source.repo },
+      )
+    }
+
+    const section = (title: string, rows: ReturnType<typeof row>[]) => (
+      <Box flexDirection="column" rowGap="md">
+        <Text size="heading" weight="semibold">
+          {title}
+        </Text>
+        {rows}
+      </Box>
+    )
+
+    const grouped = (all: readonly Skill[], draw: (s: Skill) => ReturnType<typeof row>) =>
+      GROUPS.flatMap(g => {
+        const its = all.filter(s => s.group === g)
+
+        return its.length === 0 ? [] : [section(t.groups[g], its.map(draw))]
+      })
+
+    const inSession = async () => {
+      const uses = heaviestFirst(await read($, used))
+      const now = await read($, message)
+      const busy = await read($, isWorking)
+      const context = await read($, contextTokens)
+      const total = tokensOf(uses.reduce((sum, u) => sum + u.characters, 0))
+      const absent = await read($, wanted)
+      const missed = await read($, skipped)
+
+      return [
+        ...missing
+          .filter(s => absent.includes(s.name))
+          .map(s => (
+            <Box
+              flexDirection="column"
+              rowGap="sm"
+              paddingX="md"
+              paddingY="md"
+              borderStyle="round"
+              borderColor="warning"
+            >
+              <Text size="heading" weight="semibold">
+                {t.isMissing(s.name)}
+              </Text>
+              <Text>{s.does}</Text>
+              <Box columnGap="sm">
+                <Button
+                  key={`absent:${s.name}`}
+                  variant="primary"
+                  label={t.installIt}
+                  onPress={press => putInstall($, sourceOf(s)?.install ?? s.name, press.surface)}
+                />
+                <Button
+                  key={`later:${s.name}`}
+                  label={t.notNow}
+                  onPress={() => update($, wanted, list => list.filter(n => n !== s.name))}
+                />
+              </Box>
+            </Box>
+          )),
+        ...missed.map(name => (
+          <Box
+            flexDirection="column"
+            rowGap="sm"
+            paddingX="md"
+            paddingY="md"
+            borderStyle="round"
+            borderColor="warning"
+          >
+            <Text>{t.skipped(name)}</Text>
+            <Box columnGap="sm">
+              <Button
+                key={`missed:${name}`}
+                variant="primary"
+                label={t.use}
+                onPress={async () => {
+                  const skill = skills.find(s => shortName(s.name) === name)
+                  await update($, skipped, list => list.filter(n => n !== name))
+                  if (skill) await putInChat($, skill.name)
+                }}
+              />
+              <Button
+                key={`forget:${name}`}
+                label={t.notNow}
+                onPress={() => update($, skipped, list => list.filter(n => n !== name))}
+              />
+            </Box>
+          </Box>
+        )),
+        ...uses.map(u => {
+          const tokens = tokensOf(u.characters)
+          const share = context > total ? (100 * tokens) / context : undefined
+          const isNow = busy && u.message === now
+          const does = entryNamed(u.name)?.[spoken].does
+
+          return (
+            <Box
+              flexDirection="column"
+              rowGap="sm"
+              paddingX="md"
+              paddingY="md"
+              borderStyle="round"
+              borderColor={isNow ? 'success' : 'subtle'}
+            >
+              <Box justifyContent="space-between" alignItems="center" columnGap="md">
+                <Text size="heading" weight="semibold">
+                  {u.name}
+                </Text>
+                <Text color={isNow ? 'success' : 'text'} dimColor={!isNow}>
+                  {t.when(busy, now - u.message)}
+                </Text>
+              </Box>
+              {does && <Text>{does}</Text>}
+              <Box flexDirection="column" rowGap="xs">
+                <Box justifyContent="space-between" columnGap="md">
+                  <Text dimColor>{t.weight}</Text>
+                  <Text dimColor>{t.weightText(count(tokens, spoken), share)}</Text>
+                </Box>
+                {share !== undefined && (
+                  <Svg source={bar(share)} alt={t.weightText(count(tokens, spoken), share)} />
+                )}
+              </Box>
+              {u.files.length > 0 && <Text dimColor>{t.filesOf(u.files.join(', '))}</Text>}
+              <Box justifyContent="space-between" alignItems="center" columnGap="md">
+                <Text dimColor>{t.calledBy(u.by)}</Text>
+                <Button
+                  key={`ask:${u.name}`}
+                  label={t.ask}
+                  onPress={async () => {
+                    await $.prompt.fill({ text: t.question(u.name) })
+                  }}
+                />
+              </Box>
+            </Box>
+          )
+        }),
+        ...(uses.length === 0
+          ? [
+              <Box flexDirection="column" rowGap="xs">
+                <Text size="heading" weight="semibold">
+                  {t.emptyTitle}
+                </Text>
+                <Text dimColor>{t.emptyHint}</Text>
+              </Box>,
+              ...(skills.length > 0
+                ? [section(t.someOfYours, skills.filter(s => s.say !== '').slice(0, 3).map(mineRow))]
+                : []),
+            ]
+          : []),
+      ]
+    }
+
+    const inMine = () => {
+      const found = typed === '' ? skills : search(skills, typed, g => t.groups[g])
+
+      return [
+        field,
+        ...grouped(found, mineRow),
+        ...(found.length === 0
+          ? [
+              <Box flexDirection="column" rowGap="sm">
+                <Text>{t.noneOfYours(typed)}</Text>
+                <Box>
+                  <Button
+                    key="look-in-add"
+                    variant="primary"
+                    label={t.lookInAdd}
+                    onPress={() => update($, view, () => 'add')}
+                  />
+                </Box>
+              </Box>,
+            ]
+          : []),
+      ]
+    }
+
+    const inAdd = async () => {
+      const found = typed === '' ? missing : search(missing, typed, g => t.groups[g])
+      const { value: plugins } = await $.state.get({ plugin: 'engine', key: 'plugins' } as const)
+      const offers =
+        typed === ''
+          ? []
+          : searchOffers(await loadOffers($).catch(() => []), typed, new Set(plugins?.map(p => p.name)))
+
+      return [
+        field,
+        <Text dimColor>{typed === ''
+            ? t.toAddHint
+            : found.length + offers.length === 0
+              ? t.nothing(typed)
+              : t.found(found.length + offers.length, typed)}</Text>,
+        ...grouped(found, addRow),
+        ...(offers.length > 0
+          ? [
+              section(
+                t.offers,
+                offers.map(o =>
+                  row(
+                    o.name,
+                    o.does,
+                    {
+                      key: `offer:${o.install}`,
+                      label: t.installShort,
+                      onPress: press => putInstall($, o.install, press.surface),
+                    },
+                    o.home ? { href: o.home, label: o.home.replace('https://', '') } : undefined,
+                  ),
+                ),
+              ),
+            ]
+          : []),
+      ]
+    }
+
+    const body = shown === 'session' ? await inSession() : shown === 'mine' ? inMine() : await inAdd()
+    const isOn = await read($, isSuggesting)
+
+    return (
+      <Box flexDirection="column" rowGap="lg" paddingX="sm" paddingY="sm">
+        <Box columnGap="sm" flexWrap="wrap" rowGap="sm">
+          {tab('session', t.viewSession)}
+          {tab('mine', t.viewMine(skills.length))}
+          {tab('add', t.viewAdd(missing.length))}
+        </Box>
+        {body}
+        <Box columnGap="md" flexWrap="wrap">
+          <Button
+            key="suggestions"
+            plain
+            dimColor
+            label={t.suggestions(isOn)}
+            onPress={async () => {
+              await $.store.set('suggestions', isOn ? 'off' : 'on')
+              await update($, isSuggesting, () => !isOn)
+              await update($, suggested, () => [])
+            }}
+          />
+          <Button
+            key="language"
+            plain
+            dimColor
+            label={t.otherLanguage}
+            onPress={() => setLanguage($, spoken === 'fr' ? 'en' : 'fr')}
+          />
+        </Box>
       </Box>
     )
   })
@@ -480,7 +887,7 @@ export const register: Register = on => {
                       key={`add:${s.name}`}
                       variant="primary"
                       label={t.install}
-                      onPress={() => putInstall($, source.install)}
+                      onPress={press => putInstall($, source.install, press.surface)}
                     />
                   )
                 )}
@@ -548,7 +955,7 @@ export const register: Register = on => {
             <Button
               key={`offer:${o.install}`}
               label={t.install}
-              onPress={() => putInstall($, o.install)}
+              onPress={press => putInstall($, o.install, press.surface)}
             />
           </Box>
         </Box>

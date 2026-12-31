@@ -3,7 +3,7 @@ import type { CommandInfo } from 'claude-code'
 import type { Language } from '../types'
 import { CATALOGUE, SOURCES } from './catalogue'
 import type { Entry, Group } from './catalogue'
-import { plain, shortName } from './names'
+import { namedIn, plain, shortName } from './names'
 
 export type Skill = {
   name: string
@@ -95,6 +95,18 @@ export const missingFrom = (skills: readonly Skill[], language: Language): Skill
       entry,
     }),
   )
+}
+
+// The skills a message names that this person doesn't have. One merged by its
+// author into another skill leads to that other skill.
+export const wantedFrom = (missing: readonly Skill[], request: string): Skill[] => {
+  const merged = NAMED.flatMap(([name, e]) =>
+    e.mergedInto && missing.some(s => s.name === e.mergedInto) ? [[name, e.mergedInto] as const] : [],
+  )
+  const named = namedIn(request, [...missing.map(s => s.name), ...merged.map(([name]) => name)])
+  const targets = new Set(named.map(name => merged.find(([m]) => m === name)?.[1] ?? name))
+
+  return missing.filter(s => targets.has(s.name))
 }
 
 export const search = (

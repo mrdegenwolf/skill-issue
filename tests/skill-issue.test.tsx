@@ -54,7 +54,7 @@ test('a group opens, and a skill goes in the chat with what was typed', async ($
     return { isFilled: true, text: e.text, cursor: 0 }
   })
 
-  for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
+  for (const surface of ['terminal'] as const) {
     const ui = await $.ui.mount({ ...PANE, surface })
     expect(await ui.find({ key: 'group:animate' })).toBeDefined()
     expect(await ui.find({ key: 'group:video' })).toBe(undefined)
@@ -77,7 +77,7 @@ test('a group opens, and a skill goes in the chat with what was typed', async ($
 
 test('unknown skills are listed, commands and doubles are not', async ($, on) => {
   on('command.list', () => ({ value: [...FEW] }))
-  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.press({ key: 'group:other' })
   expect(await ui.find({ type: 'Text', text: /A brand new skill/ })).toBeDefined()
   expect(await ui.find({ key: 'skill:clear' })).toBe(undefined)
@@ -91,7 +91,7 @@ test('unknown skills are listed, commands and doubles are not', async ($, on) =>
 test('the tab is in English first; search ignores accents, and the language switch is kept', async ($, on) => {
   mock.store(on)
   on('command.list', () => ({ value: [...FEW] }))
-  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect(await ui.find({ key: 'group:animate' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /Used in this session/ })).toBeDefined()
   await ui.press({ key: 'language' })
@@ -127,7 +127,7 @@ const engine = (on: On, commands: readonly object[], hasStore = true) => {
 
 test('the tab shows what was used, by whom, how much and when', async ($, on) => {
   const status = engine(on, FEW)
-  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect(await ui.find({ type: 'Text', text: /None yet/ })).toBeDefined()
 
   await $.turn.start({ text: 'animate the menu', turnId: '1' })
@@ -136,7 +136,7 @@ test('the tab shows what was used, by whom, how much and when', async ($, on) =>
   await $.tool.call({ tool: 'Read', file_path: '/home/me/.claude/skills/animate/springs.md' })
   expect(status.at(-1)).toBe('Skills in use: animate')
   expect(await ui.find({ type: 'Text', text: /in use now/ })).toBeDefined()
-  await $.turn.complete({ text: 'done', turnId: '1', reason: 'answer' } as never)
+  await $.turn.complete({ text: 'done', answer: 'done', turnId: '1', reason: 'answer' } as never)
   expect(status.at(-1)).toBe('Skills used: animate')
 
   // Typed as /name: loaded before its message starts.
@@ -161,7 +161,7 @@ test('files are recognised on Windows too', async ($, on) => {
   await $.tool.call({ tool: 'PowerShell', command: `Get-Content "${folder}\\guides\\exits.md"` } as never)
   await $.tool.call({ tool: 'PowerShell', command: `Remove-Item "${folder}\\old.md"` } as never)
   await $.tool.call({ tool: 'Bash', command: 'cat ~/.claude/skills/animate/curves.md' })
-  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect(await ui.find({ type: 'Text', text: /3 of its files read/ })).toBeDefined()
   await ui.press({ key: 'used:animate' })
   expect(await ui.find({ type: 'Text', text: /springs\.md, guides\/exits\.md, curves\.md/ })).toBeDefined()
@@ -181,7 +181,7 @@ test('the line above the prompt says what is in use, then what was', async ($, o
   await $.turn.start({ text: 'animate the menu', turnId: '1' })
   await $.skill.prompt({ skill: 'animate', text: 'x' })
   expect(await ui()).toMatch(/Skills in use: animate/)
-  await $.turn.complete({ text: 'done', turnId: '1', reason: 'answer' } as never)
+  await $.turn.complete({ text: 'done', answer: 'done', turnId: '1', reason: 'answer' } as never)
   expect(await ui()).toMatch(/Skills used: animate/)
 })
 
@@ -201,14 +201,14 @@ test('a session picked up again keeps its skills, and nothing that was written',
     { id: 'one', message: 4, used: [{ name: 'animate', by: 'claude', loads: 1, characters: 12000, files: ['springs.md'], message: 3 }] },
   ])
   await $.session.start({ cwd: '/', surface: null, isInteractive: false })
-  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect(await ui.find({ type: 'Text', text: /Claude called it, about 3.0k tokens, 1 of its files read/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /1 message ago/ })).toBeDefined()
   await ui.unmount()
 
   await $.turn.start({ text: 'a secret request', turnId: '1' })
   await $.skill.prompt({ skill: 'anthropic-skills:pdf', text: 'secret text of the skill' })
-  await $.turn.complete({ text: 'a secret answer', turnId: '1', reason: 'answer' } as never)
+  await $.turn.complete({ text: 'a secret answer', answer: 'a secret answer', turnId: '1', reason: 'answer' } as never)
   const kept = JSON.stringify(saved.get('sessions'))
   expect(kept).toMatch(/"pdf"/)
   expect(kept).not.toMatch(/secret/)
@@ -218,11 +218,102 @@ test('with nowhere to draw, the command answers briefly, and in full on request'
   engine(on, FEW)
   on('env.get', () => ({ value: undefined }))
   on('ui.open', () => ({ value: { isPlaced: false, reason: 'no-surface' } }))
+  on('ui.panes', () => ({ value: [] }))
+  on('clock.sleep', () => ({ value: undefined }) as never)
   const run = async (args: string) =>
     (await $.command.run({ command: 'skill-issue', args } as never)) as { text: string }
   expect((await run('')).text).toMatch(/None yet[^]*nowhere to draw/)
   expect((await run('')).text).not.toMatch(/animate:/)
   expect((await run('all')).text).toMatch(/animate: Builds an animation/)
+})
+
+const APPS = ['desktop', 'vscode', 'mobile'] as const
+
+test('an app that places the tab late still says it opened', async ($, on) => {
+  engine(on, FEW)
+  on('ui.open', () => ({ value: { isPlaced: false, reason: 'no-surface' } }))
+  let asked = 0
+  on('ui.panes', () => ({ value: (asked += 1) < 3 ? [] : [{ id: 'skill-issue', isPlaced: true }] }) as never)
+  on('clock.sleep', () => ({ value: undefined }) as never)
+  on('env.get', () => ({ value: undefined }))
+  const { text } = (await $.command.run({ command: 'skill-issue', args: '' } as never)) as { text: string }
+  expect(text).toBe('Tab opened.')
+})
+
+test('the app panel shows the session, the skills and what to add', async ($, on) => {
+  engine(on, FEW)
+  on('env.get', () => ({ value: undefined }))
+  const filled: string[] = []
+  on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
+  on('prompt.fill', (_, e) => {
+    filled.push(e.text)
+
+    return { isFilled: true, text: e.text, cursor: 0 }
+  })
+  for (const surface of APPS) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    await ui.press({ key: 'view:session' })
+    expect(await ui.find({ type: 'Text', text: /No skill used yet/ })).toBeDefined()
+    await ui.press({ key: 'view:mine' })
+    await ui.press({ key: 'use:animate' })
+    expect(filled.pop()).toBe('/animate ')
+    await ui.input({ key: 'search:mine', text: 'zzz' })
+    await ui.press({ key: 'look-in-add' })
+    expect(await ui.find({ type: 'Text', text: /Nothing for “zzz”/ })).toBeDefined()
+    await ui.press({ key: 'view:add' })
+    expect(await ui.find({ key: 'add:animate' })).toBe(undefined)
+    await ui.press({ key: 'add:impeccable' })
+    expect(filled.pop()).toMatch(/running: claude plugin install impeccable --marketplace pbakaus\/impeccable/)
+    await ui.unmount()
+  }
+})
+
+test('the app panel follows a skill while Claude uses it', async ($, on) => {
+  engine(on, FEW)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await $.turn.start({ text: 'animate the menu', turnId: '1' })
+  await $.tool.call({ tool: 'Skill', skill: 'animate' })
+  await $.skill.prompt({ skill: 'animate', text: 'x'.repeat(8000) })
+  expect(await ui.find({ type: 'Text', text: /in use now/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Claude called it/ })).toBeDefined()
+  await $.turn.complete({ text: 'done', answer: 'done', turnId: '1', reason: 'answer' } as never)
+  expect(await ui.find({ type: 'Text', text: /last message/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /2.0k tokens, 10% of the conversation/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a skill the message names but that is not installed can be added', async ($, on) => {
+  engine(on, FEW)
+  on('env.get', () => ({ value: undefined }))
+  on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
+  const filled: string[] = []
+  on('prompt.fill', (_, e) => {
+    filled.push(e.text)
+
+    return { isFilled: true, text: e.text, cursor: 0 }
+  })
+  on('prompt.submit', (_, e) => ({ text: e.text, context: e.context }))
+  const text = 'Use the frontend-design skill and tell me which palettes to avoid'
+  const send = () => $.prompt.submit({ text, wait: false, origin: { kind: 'sdk' } } as never)
+  const first = await send()
+  expect(first.context?.[0]).toMatch(/frontend-design skill, which is not installed.*claude plugin install frontend-design@claude-plugins-official/)
+  expect((await send()).context).toBe(undefined)
+
+  await $.turn.start({ text, turnId: '1' })
+  await $.turn.complete({ text: 'done', answer: 'done', turnId: '1', reason: 'answer' } as never)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /frontend-design isn’t installed/ })).toBeDefined()
+  await ui.press({ key: 'absent:frontend-design' })
+  expect(filled.pop()).toMatch(/claude plugin install frontend-design@claude-plugins-official/)
+  await ui.press({ key: 'later:frontend-design' })
+  expect(await ui.find({ key: 'absent:frontend-design' })).toBe(undefined)
+  await ui.unmount()
+
+  await $.turn.start({ text, turnId: '2' })
+  const band = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await band.press({ key: 'absent:frontend-design' })
+  expect(filled.pop()).toBe('/plugin install frontend-design@claude-plugins-official')
+  await band.unmount()
 })
 
 test('a skill the message names and Claude leaves out is pointed at', async ($, on) => {
@@ -240,7 +331,7 @@ test('a skill the message names and Claude leaves out is pointed at', async ($, 
     const turnId = String(++turn)
     await $.turn.start({ text, turnId })
     if (loads) await $.skill.prompt({ skill: loads, text: 'x' })
-    await $.turn.complete({ text: 'done', turnId, reason: 'answer' } as never)
+    await $.turn.complete({ text: 'done', answer: 'done', turnId, reason: 'answer' } as never)
   }
   await say('utilise bien le front end design pour cette page')
   expect(await shown()).toBe('You named frontend-design, but Claude did not load it.')
@@ -296,7 +387,7 @@ test('search also looks in the marketplaces on this machine', async ($, on) => {
 
     return { isFilled: true, text: e.text, cursor: 0 }
   })
-  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   await ui.input({ key: 'search', text: 'payments' })
   await ui.press({ key: 'offer:stripe@official' })
   expect(filled).toEqual(['/plugin install stripe@official'])
